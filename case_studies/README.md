@@ -1,6 +1,6 @@
-# HydroSeason Case Studies: Reproduction and Provenance
+# hydroSeason Case Studies: Reproduction and Provenance
 
-This directory holds the committed inputs for the three HydroSeason case
+This directory holds the committed inputs for the three hydroSeason case
 studies. The write-ups are in the documentation:
 [main workflow](https://tayerthiaggo.github.io/hydroseason/case-studies/main-workflow/),
 [resolution](https://tayerthiaggo.github.io/hydroseason/case-studies/resolution-and-acquisition/),

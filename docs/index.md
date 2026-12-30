@@ -9,7 +9,7 @@ hide:
 
 # Find where each water year starts and ends, from satellite water maps
 
-HydroSeason reads the dates from the water itself, year by year. When a river
+hydroSeason reads the dates from the water itself, year by year. When a river
 has no reliable season, it says so and gives you the wet events and low spells
 instead.
 
@@ -20,7 +20,7 @@ instead.
 
 ![Two 21-year satellite records drawn month by month. Fitzroy River, WA: seasonal, 21 water years, 7 with a confirmed end and 14 provisional. Lachlan River, NSW: no reliable season, 5 wet events and a longest low spell of 55 months.](assets/example.svg){ .example width="860" height="628" }
 
-<p class="caption" markdown>Two real records, 2005 to 2025, as HydroSeason reads them. Height is the share of the mapped area under water, on a square-root scale. Data: [DEA Water Observations](https://doi.org/10.26186/146257), Geoscience Australia, CC BY 4.0.</p>
+<p class="caption" markdown>Two real records, 2005 to 2025, as hydroSeason reads them. Height is the share of the mapped area under water, on a square-root scale. Data: [DEA Water Observations](https://doi.org/10.26186/146257), Geoscience Australia, CC BY 4.0.</p>
 
 <div class="doors" markdown>
 <div markdown>
@@ -53,7 +53,7 @@ can rebuild.
 </div>
 
 !!! note "What it measures"
-    HydroSeason measures surface-water **extent**. It does not estimate
+    hydroSeason measures surface-water **extent**. It does not estimate
     discharge, depth, volume, or groundwater, and it has been tested on
     Australian rivers only.
 

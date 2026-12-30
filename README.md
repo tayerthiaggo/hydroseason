@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tayerthiaggo/hydroseason/main/docs/assets/logo-dark.svg">
-    <img src="https://raw.githubusercontent.com/tayerthiaggo/hydroseason/main/docs/assets/logo.svg" alt="HydroSeason" height="80">
+    <img src="https://raw.githubusercontent.com/tayerthiaggo/hydroseason/main/docs/assets/logo.svg" alt="hydroSeason" height="80">
   </picture>
 </p>
 
@@ -26,10 +26,10 @@
   <img src="https://raw.githubusercontent.com/tayerthiaggo/hydroseason/main/docs/assets/example.svg" alt="Two 21-year satellite records drawn month by month. Fitzroy River, WA: seasonal, 21 water years, 7 with a confirmed end and 14 provisional. Lachlan River, NSW: no reliable season, 5 wet events and a longest low spell of 55 months." width="860">
 </p>
 
-<p align="center"><sub>Two real records, 2005 to 2025, as HydroSeason reads them. Height is the share of the mapped area under water, on a square-root scale.<br>Data: <a href="https://doi.org/10.26186/146257">DEA Water Observations</a>, Geoscience Australia, CC BY 4.0.</sub></p>
+<p align="center"><sub>Two real records, 2005 to 2025, as hydroSeason reads them. Height is the share of the mapped area under water, on a square-root scale.<br>Data: <a href="https://doi.org/10.26186/146257">DEA Water Observations</a>, Geoscience Australia, CC BY 4.0.</sub></p>
 
 A water year is often cut on a fixed calendar date. The water does not keep to it: on the Fitzroy River, the confirmed year ends
-fall anywhere from November to January. HydroSeason reads the dates from the water itself:
+fall anywhere from November to January. hydroSeason reads the dates from the water itself:
 
 - **Is there a season?** It tests whether the water peaks and falls low in the same months, year after year.
 - **If so, when does each year start and end?** Every year gets its own dates, and a mark that says how firm they are.
@@ -116,7 +116,7 @@ To work on the code, start with
 
 ## Citing and licence
 
-If HydroSeason helps your work, please cite it:
+If hydroSeason helps your work, please cite it:
 
 ```bibtex
 @software{tayer_hydroseason,
@@ -131,5 +131,5 @@ If HydroSeason helps your work, please cite it:
 This DOI covers all versions. To cite the exact one you used, see
 [Citation](https://tayerthiaggo.github.io/hydroseason/citation/).
 
-HydroSeason is free to use, change and share under the
+hydroSeason is free to use, change and share under the
 [MIT licence](https://github.com/tayerthiaggo/hydroseason/blob/main/LICENSE). The example records keep their own licence, CC BY 4.0.

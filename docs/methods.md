@@ -1,10 +1,10 @@
 # Methods Reference
 
-This document provides the authoritative scientific and algorithmic reference for `hydroseason-v0.3.0`, the sole frozen runtime method shipped with HydroSeason. It replaces `hydroseason-v0.2.0`; [Changes from hydroseason-v0.2.0](#changes-from-hydroseason-v020) lists what differs.
+This document provides the authoritative scientific and algorithmic reference for `hydroseason-v0.3.0`, the sole frozen runtime method shipped with hydroSeason. It replaces `hydroseason-v0.2.0`; [Changes from hydroseason-v0.2.0](#changes-from-hydroseason-v020) lists what differs.
 
 ## Method Identity & Cryptographic Fingerprints
 
-HydroSeason freezes a single authoritative method policy. There are no competing, alternate, or unversioned runtime method policies.
+hydroSeason freezes a single authoritative method policy. There are no competing, alternate, or unversioned runtime method policies.
 
 - **Method Identifier**: `hydroseason-v0.3.0`
 - **Method Payload SHA-256 Fingerprint**: `07f1eaa173372e2544c46f794426917539a774756a64ccdac400ea0a747171cb`
@@ -20,7 +20,7 @@ The manifest (`docs/method-policy-v0.3.0.json`) pins the event thresholds, the s
 ## Architectural Principles & Process Independence
 
 ### Surface-Water Focus
-HydroSeason detects hydrological regimes and hydrological-year boundaries from satellite-derived surface-water extent (Digital Earth Australia Water Observations, 30-m resolution). It quantifies the percentage of historically wet support that is wet in each month, without imposing artificial calendar boundaries or presuming periodicity where none exists.
+hydroSeason detects hydrological regimes and hydrological-year boundaries from satellite-derived surface-water extent (Digital Earth Australia Water Observations, 30-m resolution). It quantifies the percentage of historically wet support that is wet in each month, without imposing artificial calendar boundaries or presuming periodicity where none exists.
 
 ### Rainfall and Streamflow Independence
 Rainfall (e.g., SILO gridded climate data) and streamflow (e.g., CAMELS-AUS gauge discharge) are strictly ancillary contextual series. They are **completely independent** from:
@@ -68,7 +68,7 @@ Annual boundaries mark the final interior month of the supported low state befor
 - **The trough label covers the boundary** (rule `covers_trough_boundary`, version 1, new in `hydroseason-v0.3.0`). The boundary is the lowest clear month in its search window, while the label compares every usable month from the peak to the boundary, cloudy months included. When a dated label's interval misses the boundary month, it is widened to cover both and graded by its width. This runs after every boundary is final, so boundaries, dates, peaks and cycle status do not change.
 
 ### 5a. Where the Dry Season Ends
-- Each cycle reports the **dry run** of its trough boundary (rule `report_dry_run`, version 1, new in `hydroseason-v0.3.0`): `dry_run_start_month`, `dry_run_end_month`, `rewetting_month`, `dry_run_months` and `dry_end_status`. Starting at the boundary, with level L its extent and tolerance ε its own boundary tolerance (at most a tenth of the amplitude), the run takes in the observed months on either side whose extent is at most L + ε, continuing past the search window and over unobserved months, until the first observed month above L + ε. A month is observed when its `quality_state` is `usable`; cloudier months neither extend nor end the run. The run cannot pass a cloudy reported peak of the next cycle. A mid-dry pulse of water above the tolerance ends it. This borrows, by analogy, the streamflow convention that a zero-flow period ends when flow resumes (Snelder et al., 2013, https://doi.org/10.5194/hess-17-2685-2013; Tramblay et al., 2021, https://doi.org/10.1080/02626667.2020.1849708); HydroSeason measures surface-water extent, not flow, and the dry run is a period of low extent, not of zero flow.
+- Each cycle reports the **dry run** of its trough boundary (rule `report_dry_run`, version 1, new in `hydroseason-v0.3.0`): `dry_run_start_month`, `dry_run_end_month`, `rewetting_month`, `dry_run_months` and `dry_end_status`. Starting at the boundary, with level L its extent and tolerance ε its own boundary tolerance (at most a tenth of the amplitude), the run takes in the observed months on either side whose extent is at most L + ε, continuing past the search window and over unobserved months, until the first observed month above L + ε. A month is observed when its `quality_state` is `usable`; cloudier months neither extend nor end the run. The run cannot pass a cloudy reported peak of the next cycle. A mid-dry pulse of water above the tolerance ends it. This borrows, by analogy, the streamflow convention that a zero-flow period ends when flow resumes (Snelder et al., 2013, https://doi.org/10.5194/hess-17-2685-2013; Tramblay et al., 2021, https://doi.org/10.1080/02626667.2020.1849708); hydroSeason measures surface-water extent, not flow, and the dry run is a period of low extent, not of zero flow.
 - `dry_run_end_month` is the end of the dry season; `rewetting_month` is the first month above it. `dry_end_status` is `interval` when a re-wetting month was observed (the end lies between the run end and the month before re-wetting) and `censored` when the record ends dry (`unavailable` when the cycle has no boundary). It is never `point`: in a test on records with known answers ("known truth": synthetic records with real observation gaps, and seasons injected into real flat records), a run end followed at once by re-wetting was more than a month from the true end in 24–43% of cases, far above the 5% allowed for `point` labels.
 - **The year boundary is the end of the dry season** (section 4's definition). Two rules, new in `hydroseason-v0.3.0`, make the boundary reach it on flat-bottomed records, where every dry month ties near zero:
   - **The search anchor is the end of the typical low** (rule `end_of_climatological_low`, version 1). Every year's search is centred on one month. It starts from the month of lowest mean monthly extent and follows the next months while their mean stays within a tenth of the climatological range of the minimum; the anchor is the last of them. On a V-shaped season that is the lowest month or the one after; on an ephemeral channel it is the end of the dry season rather than its first dry month. `analyze_catchment` and `run_hydroseason` apply this anchor; a month passed to `DynamicHydroYearConfig(expected_trough_month=...)` for a direct `analyze_hydrological_state` call is used as given.
@@ -126,7 +126,7 @@ Catchments routed away from per-year boundaries (aseasonal or insufficient cycle
 
 ### Comparing with 0.2.x outputs
 
-HydroSeason 0.3.0 runs method policy `hydroseason-v0.3.0` instead of
+hydroSeason 0.3.0 runs method policy `hydroseason-v0.3.0` instead of
 `hydroseason-v0.2.0`. Tell outputs apart by `method_policy_id` or the
 fingerprint (`analysis.method_policy_id`, or `method.policy_id` in the run
 manifest). What can differ:

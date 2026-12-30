@@ -1,5 +1,5 @@
 # Conda environment for a source checkout. The geospatial native stack comes
-# from conda-forge; pip then installs HydroSeason with every optional extra.
+# from conda-forge; pip then installs hydroSeason with every optional extra.
 #   conda env create -f environment.yml
 name: hydroseason
 channels:

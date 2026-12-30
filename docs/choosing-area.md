@@ -1,6 +1,6 @@
 # Choosing the area to analyse
 
-HydroSeason reports on all the surface water inside the area you give it, so
+hydroSeason reports on all the surface water inside the area you give it, so
 the area decides what the dates mean. Choose it for the question you are
 asking: a reach, a refuge, a planning zone, a subbasin or a whole catchment.
 

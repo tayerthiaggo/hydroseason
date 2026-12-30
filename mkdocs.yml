@@ -1,4 +1,4 @@
-site_name: HydroSeason
+site_name: hydroSeason
 site_description: "Find where each water year starts and ends, from satellite water maps. Open-source Python package for hydrological-year detection and surface-water seasonality."
 site_url: https://tayerthiaggo.github.io/hydroseason/
 repo_url: https://github.com/tayerthiaggo/hydroseason

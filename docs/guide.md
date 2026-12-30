@@ -52,15 +52,15 @@ Optional `invalid_pct` defaults to `0.0`, treating the CSV as an
 already-screened series.
 
 If you have pixel counts, include them as `n_water`, `n_valid`, `n_invalid`
-and `n_aoi` columns. HydroSeason then works out the percentages itself:
+and `n_aoi` columns. hydroSeason then works out the percentages itself:
 `extent_pct = 100 * n_water / n_valid`, the wet share of the pixels observed
 that month, and `invalid_pct = 100 * n_invalid / n_aoi`. These replace any
 percentages in the file, and a warning reports the months where a supplied
 `extent_pct` disagrees, for example because it was a share of the whole AOI.
-Counts also tell HydroSeason how small a change it can detect. Without them,
+Counts also tell hydroSeason how small a change it can detect. Without them,
 on a series that barely changes from month to month, that detectability floor
 can fall to effectively zero, so tiny fluctuations pass as a season;
-HydroSeason warns when this happens. Pass counts whenever you have them.
+hydroSeason warns when this happens. Pass counts whenever you have them.
 
 ### 2. From rasters, NetCDF, or Zarr
 
@@ -287,7 +287,7 @@ error for all failures.
 
 ### Batch memory and threads
 
-With `workers="auto"`, HydroSeason chooses at most the available logical CPU
+With `workers="auto"`, hydroSeason chooses at most the available logical CPU
 count but applies a default concurrency cap of 2. By default it uses 80% of
 currently available RAM as the global admission budget; pass
 `memory_budget_gb=` to set it explicitly. Before each
@@ -303,7 +303,7 @@ typical 8–16 GB machine, so sequential execution may be necessary. The outer
 thread pool improves I/O overlap; it does not force Dask's internal pool and
 does not mean 2x computational throughput.
 
-If you run HydroSeason in your own process pool, for example with
+If you run hydroSeason in your own process pool, for example with
 `concurrent.futures.ProcessPoolExecutor` over many CSVs, set
 `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1` and `MKL_NUM_THREADS=1` in the
 environment before the workers start. Otherwise each worker's numerical
@@ -312,7 +312,7 @@ machine.
 
 ## AOI boundary maps
 
-When an AOI is available, HydroSeason carries compact boundary geometry into
+When an AOI is available, hydroSeason carries compact boundary geometry into
 the report and embeds Leaflet with that boundary. The report remains readable
 without map tiles. At view time its basemap requests online tiles
 (from Esri World Topo Map / OpenStreetMap); those requests require an

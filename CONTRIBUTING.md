@@ -1,6 +1,6 @@
-# Contributing to HydroSeason
+# Contributing to hydroSeason
 
-Thanks for your interest in improving HydroSeason. This guide covers the
+Thanks for your interest in improving hydroSeason. This guide covers the
 development setup, testing, and the release process.
 
 ## Development setup
@@ -67,7 +67,7 @@ README with `python scripts/build_example_animation.py`.
 
 ## Release process
 
-HydroSeason publishes to **TestPyPI** first, then **PyPI**, and archives the
+hydroSeason publishes to **TestPyPI** first, then **PyPI**, and archives the
 release on GitHub and Zenodo. The full maintainer runbook — one-time trusted
 publisher and environment setup, the TestPyPI verification gate, tagging and
 publishing the GitHub Release, and the Zenodo DOI follow-up — lives in

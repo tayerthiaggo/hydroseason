@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{# Home page tab reads "HydroSeason - <description>"; other pages keep "<page> - HydroSeason". #}
+{# Home page tab reads "hydroSeason - <description>"; other pages keep "<page> - hydroSeason". #}
 {% block htmltitle %}
   {% if page.is_homepage and page.meta and page.meta.title %}
     <title>{{ config.site_name }} - {{ page.meta.title }}</title>
