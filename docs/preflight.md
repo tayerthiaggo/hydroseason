@@ -1,4 +1,4 @@
-# Preflight: what the record can support
+# Check your area first (preflight)
 
 Preflight asks whether an AOI's satellite record can carry the analysis at
 all — before any monthly acquisition is paid for. Two questions live here,

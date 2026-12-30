@@ -1,10 +1,10 @@
 # Citation
 
-If you use HydroSeason in research, cite the **software release**.
+If you use hydroSeason in research, cite the **software release**.
 
 ## Software
 
-Cite the version you used. For HydroSeason 0.3.0:
+Cite the version you used. For hydroSeason 0.3.0:
 
 ```bibtex
 @software{tayer_hydroseason,
@@ -25,13 +25,13 @@ README badge links and which always resolves to the latest release.
 
 ## Scope note
 
-HydroSeason analyses satellite-derived surface-water extent. Rainfall is
+hydroSeason analyses satellite-derived surface-water extent. Rainfall is
 ancillary context only and never sets water routing, boundaries, phases,
 events, or low spells.
 
 ## Circular-timing precedents and limits
 
-HydroSeason's annual timing statistics are close methodological precedents,
+hydroSeason's annual timing statistics are close methodological precedents,
 not validation that satellite surface-water extent is interchangeable with
 gauge discharge. Mao et al. provide the satellite surface-water precedent:
 they describe annual maximum flood-extent timing with circular mean direction
@@ -49,7 +49,7 @@ documents geographic variation in US flood seasonality
 ([DOI: 10.1016/j.advwatres.2015.11.009](https://doi.org/10.1016/j.advwatres.2015.11.009)).
 
 These papers motivate transparent circular effect sizes and uncertainty
-reporting; they do **not** prescribe HydroSeason's package thresholds. The
+reporting; they do **not** prescribe hydroSeason's package thresholds. The
 circular Kuiper recurrence conjunction, detectability floors, five-detectable-year
 guard, seven-cycle annualization guard, and direct-profile refinement thresholds are
 explicit software decisions frozen under `hydroseason-v0.3.0` and are documented in

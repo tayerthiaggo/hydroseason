@@ -1,7 +1,7 @@
 # Reporting
 
 Self-contained HTML report and matching CSV bundle export. Column
-dictionary: [Report Export Columns](../report-columns.md).
+dictionary: [Output files](../report-columns.md).
 
 ## AOI boundary maps
 

@@ -1,10 +1,10 @@
 # Methods Reference
 
-This document provides the authoritative scientific and algorithmic reference for `hydroseason-v0.3.0`, the sole frozen runtime method shipped with HydroSeason. It replaces `hydroseason-v0.2.0`; [Changes from hydroseason-v0.2.0](#changes-from-hydroseason-v020) lists what differs.
+This document provides the authoritative scientific and algorithmic reference for `hydroseason-v0.3.0`, the sole frozen runtime method shipped with hydroSeason. It replaces `hydroseason-v0.2.0`; [Changes from hydroseason-v0.2.0](#changes-from-hydroseason-v020) lists what differs.
 
 ## Method Identity & Cryptographic Fingerprints
 
-HydroSeason freezes a single authoritative method policy. There are no competing, alternate, or unversioned runtime method policies.
+hydroSeason freezes a single authoritative method policy. There are no competing, alternate, or unversioned runtime method policies.
 
 - **Method Identifier**: `hydroseason-v0.3.0`
 - **Method Payload SHA-256 Fingerprint**: `07f1eaa173372e2544c46f794426917539a774756a64ccdac400ea0a747171cb`
@@ -20,7 +20,7 @@ The manifest (`docs/method-policy-v0.3.0.json`) pins the event thresholds, the s
 ## Architectural Principles & Process Independence
 
 ### Surface-Water Focus
-HydroSeason detects hydrological regimes and hydrological-year boundaries from satellite-derived surface-water extent (Digital Earth Australia Water Observations, 30-m resolution). It quantifies the percentage of historically wet support that is wet in each month, without imposing artificial calendar boundaries or presuming periodicity where none exists.
+hydroSeason detects hydrological regimes and hydrological-year boundaries from satellite-derived surface-water extent (Digital Earth Australia Water Observations, 30-m resolution). It quantifies the percentage of historically wet support that is wet in each month, without imposing artificial calendar boundaries or presuming periodicity where none exists.
 
 ### Rainfall and Streamflow Independence
 Rainfall (e.g., SILO gridded climate data) and streamflow (e.g., CAMELS-AUS gauge discharge) are strictly ancillary contextual series. They are **completely independent** from:
@@ -68,7 +68,7 @@ Annual boundaries mark the final interior month of the supported low state befor
 - **The trough label covers the boundary** (rule `covers_trough_boundary`, version 1, new in `hydroseason-v0.3.0`). The boundary is the lowest clear month in its search window, while the label compares every usable month from the peak to the boundary, cloudy months included. When a dated label's interval misses the boundary month, it is widened to cover both and graded by its width. This runs after every boundary is final, so boundaries, dates, peaks and cycle status do not change.
 
 ### 5a. Where the Dry Season Ends
-- Each cycle reports the **dry run** of its trough boundary (rule `report_dry_run`, version 1, new in `hydroseason-v0.3.0`): `dry_run_start_month`, `dry_run_end_month`, `rewetting_month`, `dry_run_months` and `dry_end_status`. Starting at the boundary, with level L its extent and tolerance ε its own boundary tolerance (at most a tenth of the amplitude), the run takes in the observed months on either side whose extent is at most L + ε, continuing past the search window and over unobserved months, until the first observed month above L + ε. A month is observed when its `quality_state` is `usable`; cloudier months neither extend nor end the run. The run cannot pass a cloudy reported peak of the next cycle. A mid-dry pulse of water above the tolerance ends it. This borrows, by analogy, the streamflow convention that a zero-flow period ends when flow resumes (Snelder et al., 2013, https://doi.org/10.5194/hess-17-2685-2013; Tramblay et al., 2021, https://doi.org/10.1080/02626667.2020.1849708); HydroSeason measures surface-water extent, not flow, and the dry run is a period of low extent, not of zero flow.
+- Each cycle reports the **dry run** of its trough boundary (rule `report_dry_run`, version 1, new in `hydroseason-v0.3.0`): `dry_run_start_month`, `dry_run_end_month`, `rewetting_month`, `dry_run_months` and `dry_end_status`. Starting at the boundary, with level L its extent and tolerance ε its own boundary tolerance (at most a tenth of the amplitude), the run takes in the observed months on either side whose extent is at most L + ε, continuing past the search window and over unobserved months, until the first observed month above L + ε. A month is observed when its `quality_state` is `usable`; cloudier months neither extend nor end the run. The run cannot pass a cloudy reported peak of the next cycle. A mid-dry pulse of water above the tolerance ends it. This borrows, by analogy, the streamflow convention that a zero-flow period ends when flow resumes (Snelder et al., 2013, https://doi.org/10.5194/hess-17-2685-2013; Tramblay et al., 2021, https://doi.org/10.1080/02626667.2020.1849708); hydroSeason measures surface-water extent, not flow, and the dry run is a period of low extent, not of zero flow.
 - `dry_run_end_month` is the end of the dry season; `rewetting_month` is the first month above it. `dry_end_status` is `interval` when a re-wetting month was observed (the end lies between the run end and the month before re-wetting) and `censored` when the record ends dry (`unavailable` when the cycle has no boundary). It is never `point`: in a test on records with known answers ("known truth": synthetic records with real observation gaps, and seasons injected into real flat records), a run end followed at once by re-wetting was more than a month from the true end in 24–43% of cases, far above the 5% allowed for `point` labels.
 - **The year boundary is the end of the dry season** (section 4's definition). Two rules, new in `hydroseason-v0.3.0`, make the boundary reach it on flat-bottomed records, where every dry month ties near zero:
   - **The search anchor is the end of the typical low** (rule `end_of_climatological_low`, version 1). Every year's search is centred on one month. It starts from the month of lowest mean monthly extent and follows the next months while their mean stays within a tenth of the climatological range of the minimum; the anchor is the last of them. On a V-shaped season that is the lowest month or the one after; on an ephemeral channel it is the end of the dry season rather than its first dry month. `analyze_catchment` and `run_hydroseason` apply this anchor; a month passed to `DynamicHydroYearConfig(expected_trough_month=...)` for a direct `analyze_hydrological_state` call is used as given.
@@ -114,7 +114,7 @@ Catchments routed away from per-year boundaries (aseasonal or insufficient cycle
 
 ## Changes from hydroseason-v0.2.0
 
-`hydroseason-v0.3.0` makes five changes. Changes 1 to 4 compute every boundary, date, peak, route and cycle status as in `hydroseason-v0.2.0`; change 5 moves boundaries on records with a flat low.
+`hydroseason-v0.3.0` makes six changes. Changes 1 to 4 and 6 compute every boundary, date, peak, route and cycle status as in `hydroseason-v0.2.0`; change 5 moves boundaries on records with a flat low.
 
 1. **The fingerprint covers the timing, baseline and dry-season label rules.** The timing-identifiability gates, the condition-baseline rule and the trough-label rule are now in the manifest, so changing any of them changes the fingerprint. Under `hydroseason-v0.2.0` they were fixed in code but missing from the manifest. Nothing computed changes. The new rules of changes 4 and 5 are in the manifest too.
 2. **The trough timing label covers the trough boundary** (section 5). A trough label could single out a cloudy month before the boundary and read `point` for a month other than the reported `trough_date`. The label is now widened to cover the boundary and graded by its width. This changes `trough_timing_status`, `trough_interval_start`, `trough_interval_end` and `timing_status` on the cycles affected; a trough that loses `point` also loses its single-month `trough_date` in the report. Monthly phases follow the cycle's aggregate timing as before, so in a year whose `timing_status` changes the monthly `phase_status` changes with it (for example `provisional` becomes `interval_boundary`), and a year whose timing becomes `unresolved` has no rising or receding months (`phase` is `unspecified`, `phase_status` is `unresolved_cycle`). The report draws that year's trough marker as an interval. Measured on real records under `hydroseason-v0.2.0`, about 10% of `point` troughs on small areas (about 59–236 km²) and about 3% on subbasins and tiles were affected, and none on whole catchments. This is a consistency fix, not an accuracy fix: on records with known answers, `point` troughs are more than a month from the true month about as often as before (23–30%).
@@ -124,6 +124,31 @@ Catchments routed away from per-year boundaries (aseasonal or insufficient cycle
 5. **The year boundary reaches the end of the dry season on flat lows** (section 5a): the search anchor is the end of the typical low, and a boundary at the end of a dry low is dated by where the low ends (`analysis.hydro_years` gains `trough_label_basis`). Boundaries move later where the typical low is flat, and with them year start and end, peaks where a cycle's window changes, trough labels, monthly phases and baselines. On real records 69% (quarters, about 59 km² each, of the national DEA WOfS test windows) to 100% (whole catchments) of boundaries are unchanged; the share of boundaries on which two halves of a test window's pixels agree within a month rises from 0.734 to 0.767, and 38 of 4,468 areas change route. On the five case studies only Fitzroy at 300 m changes (4 of 21 boundaries).
 6. **The fingerprint also covers the trough search, boundary selection, peak quality and the trough-refinement grid.** The search radii, minimum usable months and candidates, the boundary-selection thresholds, the peak-quality rule and the refinement level grid are now in the manifest. Their values are unchanged, so nothing computed changes; the fingerprint moved from `59756dfe…` to `07f1eaa1…`, and the evidence below ran under `59756dfe…`.
 
-**Comparing outputs across versions.** Compare `hydroseason-v0.2.0` and `hydroseason-v0.3.0` outputs only on the columns that did not change, and tell them apart by `method_policy_id` or the fingerprint.
+### Comparing with 0.2.x outputs
+
+hydroSeason 0.3.0 runs method policy `hydroseason-v0.3.0` instead of
+`hydroseason-v0.2.0`. Tell outputs apart by `method_policy_id` or the
+fingerprint (`analysis.method_policy_id`, or `method.policy_id` in the run
+manifest). What can differ:
+
+- Trough timing labels. A dated label now covers the trough boundary, so some
+  `point` troughs become `interval`, `broad` or `unresolved` and lose
+  `trough_date`; `timing_status`, and the monthly `phase` and `phase_status`
+  in those years, change with them.
+- Condition labels. Any dated cycle (`point`, `interval` or `broad`) can now
+  anchor the baseline, so more areas get recharge and refuge labels and some
+  `annual_condition` values shift.
+- Boundaries on records with a flat low, mostly ephemeral channels. They move
+  later, and with them year starts and ends, some peaks, phases and
+  baselines. Whole catchments and most subbasins are unchanged.
+- New hydro-years CSV columns, appended after the 0.2.0 columns:
+  `dry_run_start_date`, `dry_run_end_date`, `rewetting_date`,
+  `dry_run_months` and `dry_end_status` (see
+  [Dates around the dry-season low](trusting-dates.md#dates-around-the-dry-season-low)), then
+  `status_reason`, `trough_refinement_status`, `trough_refinement_reason`,
+  `baseline_eligible` and `baseline_n`. The 0.2.0 columns keep their
+  positions.
+
+Compare `hydroseason-v0.2.0` and `hydroseason-v0.3.0` outputs only on the columns that did not change, and tell them apart by `method_policy_id` or the fingerprint.
 
 **Evidence** (archived in the repository at the v0.3.0 tag, [`docs/handoff/`](https://github.com/tayerthiaggo/hydroseason/tree/v0.3.0/docs/handoff), not part of the published docs): the proposal and decisions, `2026-11-04-v0.3.0-proposal.md`; the known-truth test of condition labels, `2026-11-04-b2-refuge-labels-results.md`; the real-record measurement, `2026-11-03-real-record-impact-results.md`; the baseline follow-up, `2026-11-03-l1-followups-results.md`; the second known-truth test of timing labels, whose exploratory findings found the label/date mismatch, `2026-11-03-l2-r1-results.md`; and, for the dry run, the known-truth test of where the dry season ends, `2026-11-05-de1-dry-run-end-results.md`, and its implementation checks, `2026-11-06-dry-run-end-implementation.md`; for the boundary at the end of the low, its known-truth test and the post-hoc check of the revised label, `2026-11-08-de2-end-of-low-results.md`, and its implementation checks, `2026-11-08-de2-implementation-checks.md`.

@@ -1,6 +1,6 @@
-# Releasing HydroSeason
+# Releasing hydroSeason
 
-This is the maintainer runbook for publishing a HydroSeason release to
+This is the maintainer runbook for publishing a hydroSeason release to
 TestPyPI, PyPI, GitHub Releases, and Zenodo. It assumes the release-blocking
 CI gates in [`.github/workflows/test.yml`](.github/workflows/test.yml) are
 green on the commit being released.
@@ -149,7 +149,7 @@ Once the required CI checks pass on the release commit and Step 2 is clean:
 1. Create an annotated tag on the exact `main` commit tested on TestPyPI:
    ```bash
    VERSION="<version>"
-   git tag -a "v$VERSION" -m "HydroSeason $VERSION" <merge-commit-sha>
+   git tag -a "v$VERSION" -m "hydroSeason $VERSION" <merge-commit-sha>
    git push origin "v$VERSION"
    ```
 2. Draft a GitHub Release from the tag, using the `[<version>]` section of

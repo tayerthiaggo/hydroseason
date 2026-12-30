@@ -1,0 +1,27 @@
+/* Colours shared with the logo: land, sand and water. */
+:root > * {
+  --md-primary-fg-color: #24332c;
+  --md-primary-fg-color--light: #3b4f45;
+  --md-primary-fg-color--dark: #16211c;
+  --md-accent-fg-color: #1b64be;
+}
+[data-md-color-scheme="default"] { --md-typeset-a-color: #1b64be; }
+[data-md-color-scheme="slate"] {
+  --md-hue: 155;
+  --md-typeset-a-color: #84b9f3;
+  --md-accent-fg-color: #b5d5f9;
+}
+.md-typeset h1, .md-typeset h2 { font-weight: 700; letter-spacing: -.015em; color: inherit; }
+.md-header__button.md-logo img { height: 1.7rem; }
+
+/* Home page */
+.md-typeset .hero { max-width: 43rem; margin: 1rem auto 1.6rem; text-align: center; font-size: .9rem; }
+.md-typeset .hero h1 { font-size: clamp(1.55rem, 5vw, 2.4rem); line-height: 1.1; margin-bottom: .8rem; text-wrap: balance; }
+.md-typeset .hero .md-button { margin: .3rem .2rem 0; }
+.md-typeset .md-button--primary { background: #1b64be; border-color: #1b64be; color: #fff; }
+[data-md-color-scheme="slate"] .md-typeset .md-button:not(.md-button--primary) { color: var(--md-typeset-a-color); }
+.md-typeset .example { display: block; width: 100%; max-width: 43rem; height: auto; margin: 0 auto; }
+.md-typeset .caption { max-width: 43rem; margin: .6rem auto 2.4rem; font-size: .7rem; color: var(--md-default-fg-color--light); }
+.md-typeset .doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 0 2.4rem; margin-bottom: 1.6rem; }
+.md-typeset .doors h2 { margin-top: .6rem; font-size: 1.1rem; }
+.md-typeset .hero .headerlink, .md-typeset .doors .headerlink { display: none; }

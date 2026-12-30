@@ -1,5 +1,5 @@
-site_name: HydroSeason
-site_description: "Open-source Python package for testing surface-water seasonality, defining hydrological years, and analysing wet events and low-extent spells from satellite-derived monthly water extent"
+site_name: hydroSeason
+site_description: "Find where each water year starts and ends, from satellite water maps. Open-source Python package for hydrological-year detection and surface-water seasonality."
 site_url: https://tayerthiaggo.github.io/hydroseason/
 repo_url: https://github.com/tayerthiaggo/hydroseason
 repo_name: tayerthiaggo/hydroseason
@@ -7,38 +7,67 @@ repo_name: tayerthiaggo/hydroseason
 theme:
   name: material
   custom_dir: overrides
+  logo: assets/mark.svg
+  favicon: assets/mark.svg
+  font:
+    text: Atkinson Hyperlegible Next
+    code: Roboto Mono
+  icon:
+    repo: fontawesome/brands/github
   features:
     - content.code.copy
+    - navigation.footer
     - navigation.sections
+    - navigation.tabs
     - navigation.top
     - search.highlight
     - search.suggest
   palette:
-    - scheme: default
-      primary: blue
-      accent: teal
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+extra_css:
+  - stylesheets/site.css
 
 nav:
   - Home: index.md
-  - Usage Guide: guide.md
-  - Methods Reference: methods.md
-  - CLI Recipes: cli-recipes.md
-  - Preflight: preflight.md
-  - Dynamic Hydrological State: hydrological-state.md
-  - Case Studies:
+  - Get started: get-started.md
+  - Use it:
+      - Usage guide: guide.md
+      - Choosing the area: choosing-area.md
+      - Check your area first: preflight.md
+      - Command line: cli-recipes.md
+      - Advanced loading: advanced.md
+  - Understand the results:
+      - Output files: report-columns.md
+      - How years are dated: hydrological-state.md
+      - How far to trust the dates: trusting-dates.md
+      - Method: methods.md
+  - Case studies:
       - Overview: case-studies/index.md
-      - Main Catchment Workflow: case-studies/main-workflow.md
-      - Resolution and Acquisition: case-studies/resolution-and-acquisition.md
-      - Rainfall Context: case-studies/rainfall-context.md
-  - Export Columns: report-columns.md
-  - API Reference:
+      - Five catchments: case-studies/main-workflow.md
+      - Resolution and acquisition: case-studies/resolution-and-acquisition.md
+      - Rainfall context: case-studies/rainfall-context.md
+  - API:
       - Overview: api/index.md
       - Workflow: api/workflow.md
       - Preflight: api/preflight.md
-      - Loading Data: api/io.md
+      - Loading data: api/io.md
       - Analysis: api/analysis.md
       - Reporting: api/report.md
-  - Citation: citation.md
+  - Cite: citation.md
 
 plugins:
   - search

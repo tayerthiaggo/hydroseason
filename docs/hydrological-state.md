@@ -1,4 +1,4 @@
-# Dynamic hydrological years and surface-water condition
+# How years are dated
 
 Use this workflow for monthly remotely sensed surface-water extent in a fixed river reach, pool complex, wetland, or count-aggregated basin. It measures observed extent timing and historical condition. It does not estimate discharge, depth, volume, drought, ecological condition, or cause.
 
@@ -202,7 +202,7 @@ Each year's trough opportunity carries diagnostics that separate what was
   timing labels, on noisy, weak cycles many
   `point` troughs fell more than a month from the true month, and on long,
   flat recessions the trough was dated early; see the
-  [usage guide](guide.md#dates-around-the-dry-season-low). This is a separate concept from
+  [date guide](trusting-dates.md#dates-around-the-dry-season-low). This is a separate concept from
   `boundary_status`: a cycle can have high data/window quality
   (`selection_support >= 0.8`, `boundary_status` eligible) while its timing
   is still `unresolved` -- a flat or below-floor year contributes no peak or

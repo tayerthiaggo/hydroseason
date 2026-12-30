@@ -1,6 +1,6 @@
-# Contributing to HydroSeason
+# Contributing to hydroSeason
 
-Thanks for your interest in improving HydroSeason. This guide covers the
+Thanks for your interest in improving hydroSeason. This guide covers the
 development setup, testing, and the release process.
 
 ## Development setup
@@ -54,7 +54,8 @@ python scripts/render_case_study_docs.py --check     # docs tables match results
 
 Drop `--check` to regenerate, review the diff, and commit it. After
 regenerating, rebuild the example reports with
-`python scripts/_build_docs_examples.py`.
+`python scripts/_build_docs_examples.py` and the animated example of the
+README with `python scripts/build_example_animation.py`.
 
 ## Coding conventions
 
@@ -66,7 +67,7 @@ regenerating, rebuild the example reports with
 
 ## Release process
 
-HydroSeason publishes to **TestPyPI** first, then **PyPI**, and archives the
+hydroSeason publishes to **TestPyPI** first, then **PyPI**, and archives the
 release on GitHub and Zenodo. The full maintainer runbook — one-time trusted
 publisher and environment setup, the TestPyPI verification gate, tagging and
 publishing the GitHub Release, and the Zenodo DOI follow-up — lives in
