@@ -267,6 +267,42 @@ def test_mask_rejects_missing_dimensions_and_unknown_codes():
         resolve_water_input(invalid)
 
 
+@pytest.mark.parametrize("dtype, code", [("int8", -3), ("int32", 65536), ("float32", 9.0)])
+def test_unknown_codes_are_rejected_in_every_number_type(dtype, code):
+    pytest.importorskip("xarray")
+    mask = _mask_array().astype("float64")
+    mask = mask.where(mask >= 0, 0).astype(dtype)
+    assert len(resolve_water_input(mask).extent) == mask.sizes["time"]
+    mask.values[0, 0, 0] = code
+    with pytest.raises(ValueError, match="canonical values"):
+        resolve_water_input(mask)
+
+
+def test_a_store_is_counted_by_its_own_time_chunks(tmp_path, monkeypatch):
+    """One month at a time, a chunk of twelve months would be unpacked twelve times."""
+    xr = pytest.importorskip("xarray")
+    pytest.importorskip("zarr")
+    import numpy as np
+
+    from hydroseason import _workflow_input
+    from hydroseason.hydro_year import monthly_water_extent
+
+    codes = np.random.default_rng(1).integers(-2, 2, (30, 5, 7)).astype(np.int8)
+    mask = xr.DataArray(codes, dims=("time", "y", "x"), name="water_mask",
+                        coords=dict(time=pd.date_range("2020-01-01", periods=30, freq="MS"), y=np.arange(5.0), x=np.arange(7.0)))
+    mask.to_dataset().to_zarr(tmp_path / "w.zarr", encoding={"water_mask": {"chunks": (12, 5, 7)}})
+    blocks = []
+
+    def counted(m, time_block=1):
+        blocks.append(time_block)
+        return monthly_water_extent(m, time_block=time_block)
+
+    monkeypatch.setattr(_workflow_input, "monthly_water_extent", counted)
+    extent = resolve_water_input(tmp_path / "w.zarr").extent
+    assert blocks == [12]
+    pd.testing.assert_frame_equal(extent, monthly_water_extent(mask), check_freq=False)
+
+
 def test_mask_rejects_duplicate_month_timestamps():
     duplicate = _mask_array().assign_coords(
         time=["2020-01-01", "2020-01-20", "2020-03-01"]

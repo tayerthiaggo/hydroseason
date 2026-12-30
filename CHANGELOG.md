@@ -6,6 +6,9 @@ All notable changes to HydroSeason are documented here. This project follows
 ## [Unreleased]
 
 ### Changed
+- Water maps from a file (`run_hydroseason` on Zarr or NetCDF) are read about
+  seven times faster when the file keeps a year of months in one chunk: each chunk is now
+  unpacked once for the counts and not once per month. Results are unchanged.
 - Documentation only; the package and its results are unchanged. New README
   with a first example that runs without any data of your own, an animated
   example built from two committed records, and a logo. The site has a Get

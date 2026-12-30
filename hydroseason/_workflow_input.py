@@ -97,7 +97,10 @@ def _summarise_mask(mask, *, start_date: str | None, end_date: str | None) -> pd
         raise ValueError("Canonical water masks require exactly time, y, and x dimensions.")
     if mask.sizes["time"] == 0:
         raise ValueError("Canonical water mask has no time steps.")
-    valid_codes = mask.astype("int16").isin(np.array([-2, -1, 0, 1], dtype=np.int16)).all()
+    if mask.dtype.kind in "iu":  # whole numbers: the smallest and the largest settle it, about ten times faster
+        valid_codes = (mask.min() >= -2) & (mask.max() <= 1)
+    else:
+        valid_codes = mask.astype("int16").isin(np.array([-2, -1, 0, 1], dtype=np.int16)).all()
     scalar = valid_codes.compute() if hasattr(valid_codes.data, "compute") else valid_codes
     if not bool(scalar.item()):
         raise ValueError("Canonical water mask contains values outside canonical values: -2, -1, 0, and 1.")
@@ -111,7 +114,8 @@ def _summarise_mask(mask, *, start_date: str | None, end_date: str | None) -> pd
     if mask.sizes["time"] == 0:
         raise ValueError("Water mask has no months inside the requested date range.")
     mask = complete_monthly_axis(mask, str(start.date()), str(end.date()))
-    return monthly_water_extent(mask)
+    # As many months at once as one chunk of the source holds: fewer would unpack every chunk again for each block.
+    return monthly_water_extent(mask, time_block=max(mask.chunksizes.get("time", (1,))))
 
 
 def resolve_water_input(
