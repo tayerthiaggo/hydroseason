@@ -52,3 +52,33 @@ def test_first_example_uses_a_committed_record():
         parts = re.search(r'url = \("([^"]+)"\s+"([^"]+)"\)', page.read_text(encoding="utf-8"))
         url = "".join(parts.groups())
         assert url.startswith(RAW) and Path(url.removeprefix(RAW)).is_file(), page
+
+
+def test_old_guide_links_still_lead_to_the_moved_sections():
+    """These sections left the Usage Guide; links to them from outside must keep working."""
+    moved = {
+        "choosing-the-area-to-analyse",
+        "dates-around-the-dry-season-low",
+        "scientific-uncertainty-and-calibration-semantics",
+        "post-selection-held-out-skill-seasonal_cv_skill",
+        "benchmark-recoverability-vs-real-world-validation",
+        "comparing-with-02x-outputs",
+        "advanced-calling-the-building-blocks-directly",
+        "extent-csv-core-install",
+        "rasters-or-local-zarr",
+        "dea-wofs-via-stac",
+        "report-bundle",
+        "advanced-dea-acquisition-internals",
+        "canonical-mask-shape",
+        "aoi-and-input-requirements",
+        "1-fixed-historical-water-mask",
+        "2-conservative-planning-footprint-wetplanningfootprint",
+        "3-mask-cache-integrity-dual-composite-bundles",
+    }
+    table = Path("docs/guide.md").read_text(encoding="utf-8").split("## More detail")[1]
+    assert sorted(re.findall(r'<span id="([^"]+)"></span>', table)) == sorted(moved)
+    for page, anchor in re.findall(r"\]\(([\w-]+\.md)#([^)]+)\)", table):
+        headings = re.findall(r"^#+ (.+)$", Path("docs", page).read_text(encoding="utf-8"), re.M)
+        # Same rule the site uses to turn a heading into an anchor.
+        slugs = {re.sub(r"[-\s]+", "-", re.sub(r"[^\w\s-]", "", h).strip().lower()) for h in headings}
+        assert anchor in slugs, f"{page}#{anchor}"
