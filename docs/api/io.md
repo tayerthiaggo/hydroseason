@@ -1,7 +1,7 @@
 # Loading Data
 
 Loaders, DEA/STAC acquisition, and local cache surfaces. See [Usage Guide: The four ways to run it](../guide.md#the-four-ways-to-run-it)
-and [Advanced: DEA acquisition internals](../guide.md#advanced-dea-acquisition-internals)
+and [Advanced loading: DEA acquisition internals](../advanced.md#dea-acquisition-internals)
 for narrative context before diving into individual signatures below.
 
 ::: hydroseason.io

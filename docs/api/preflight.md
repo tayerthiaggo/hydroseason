@@ -1,7 +1,7 @@
 # Preflight
 
 Whether an AOI's record can support the analysis, decided before any monthly
-acquisition. See [Preflight: what the record can support](../preflight.md)
+acquisition. See [Check your area first](../preflight.md)
 for narrative context and the current calibration status of the threshold
 profiles.
 

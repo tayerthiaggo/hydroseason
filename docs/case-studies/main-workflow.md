@@ -21,7 +21,7 @@ The build uses `quality_policy="flag"`: finite monthly observations stay
 available for cycle mapping, while `invalid_pct` is carried as a quality state
 that can make a boundary provisional. Months with no observed extent or 100%
 invalid coverage remain unusable. The CSV columns are documented in
-[Report CSV columns](../report-columns.md).
+[Output files](../report-columns.md).
 
 Each report also shows peak and trough timing concentration (R, the mean
 resultant length) with bootstrap confidence intervals and the timing IQR.

@@ -133,7 +133,7 @@ def test_docs_never_call_quality_grades_probabilities():
 
 
 def test_docs_describe_seasonal_cv_skill_as_post_selection():
-    text = Path("docs/guide.md").read_text(encoding="utf-8").lower()
+    text = Path("docs/trusting-dates.md").read_text(encoding="utf-8").lower()
 
     assert "post-selection" in text
 

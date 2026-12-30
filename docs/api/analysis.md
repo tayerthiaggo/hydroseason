@@ -3,7 +3,7 @@
 Regime assessment, catchment routing, hydrological-year detection, wet
 events, and dynamic hydrological state. See
 [Which route did my catchment take?](../guide.md#which-route-did-my-catchment-take)
-and [Dynamic Hydrological State](../hydrological-state.md) for narrative
+and [How years are dated](../hydrological-state.md) for narrative
 context.
 
 ## Catchment Routing (start here)

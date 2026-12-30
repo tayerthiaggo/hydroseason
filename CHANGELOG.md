@@ -5,6 +5,14 @@ All notable changes to HydroSeason are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+- Documentation only; the package and its results are unchanged. New README
+  with a first example that runs without any data of your own, an animated
+  example built from two committed records, and a logo. The site has a Get
+  started page, a dark mode and clearer menu names. The Usage Guide is split:
+  choosing an area, trusting the dates and advanced loading now have their own
+  pages, and old links to those sections lead to them.
+
 ## [0.3.0] - 2026-11-11
 
 ### Added

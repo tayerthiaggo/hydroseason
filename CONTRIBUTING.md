@@ -54,7 +54,8 @@ python scripts/render_case_study_docs.py --check     # docs tables match results
 
 Drop `--check` to regenerate, review the diff, and commit it. After
 regenerating, rebuild the example reports with
-`python scripts/_build_docs_examples.py`.
+`python scripts/_build_docs_examples.py` and the animated example of the
+README with `python scripts/build_example_animation.py`.
 
 ## Coding conventions
 

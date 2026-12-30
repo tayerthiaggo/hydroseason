@@ -8,6 +8,7 @@ import pandas as pd
 from hydroseason._scientific_defaults import TIMING_IDENTIFIABILITY_DEFAULTS
 
 GUIDE = Path("docs/guide.md")
+DATES = Path("docs/trusting-dates.md")
 EXAMPLE = Path("docs/examples/fitzroy-river-wa/fitzroy-river-wa_hydro_years.csv")
 
 
@@ -17,7 +18,7 @@ def _section(text: str, heading: str) -> str:
 
 def test_guide_explains_dates_counts_and_process_pools():
     guide = GUIDE.read_text(encoding="utf-8")
-    dates = " ".join(_section(guide, "## Dates around the dry-season low").split())
+    dates = " ".join(_section(DATES.read_text(encoding="utf-8"), "## Dates around the dry-season low").split())
     assert "the cycle boundary that the trough method places at the end of the dry-season low" in dates
     assert "always `trough_boundary_date` plus one month" in dates
     assert "gauge" not in dates.lower()
@@ -52,7 +53,7 @@ def test_docs_state_the_default_gates_and_what_they_were_checked_on():
 
 
 def test_docs_do_not_promise_an_exact_month_for_point_timing():
-    for path in ("docs/report-columns.md", "docs/hydrological-state.md", "docs/guide.md"):
+    for path in ("docs/report-columns.md", "docs/hydrological-state.md", "docs/guide.md", "docs/trusting-dates.md"):
         text = " ".join(Path(path).read_text(encoding="utf-8").split())
         assert "resolves to an exact month" not in text, path
     columns = " ".join(Path("docs/report-columns.md").read_text(encoding="utf-8").split())
@@ -60,8 +61,7 @@ def test_docs_do_not_promise_an_exact_month_for_point_timing():
     assert "`broad` (troughs only)" in columns
     state = " ".join(Path("docs/hydrological-state.md").read_text(encoding="utf-8").split())
     assert "(`unresolved` < `broad` < `interval` < `point`)" in state
-    guide = GUIDE.read_text(encoding="utf-8")
-    dates = " ".join(_section(guide, "## Dates around the dry-season low").split())
+    dates = " ".join(_section(DATES.read_text(encoding="utf-8"), "## Dates around the dry-season low").split())
     assert "the low is distinct, but the month is not necessarily exact" in dates
     assert "between 1 in 3 and just over 4 in 10 `point` troughs were more than a month from the true month" in dates
     assert "Three November 2026 known-truth tests, each on fresh records," in dates
@@ -78,6 +78,5 @@ def test_docs_say_the_trough_label_only_looks_back_to_the_peak():
     for path in ("docs/report-columns.md", "docs/hydrological-state.md"):
         text = " ".join(Path(path).read_text(encoding="utf-8").split())
         assert "months after the boundary are not" in text, path
-    guide = GUIDE.read_text(encoding="utf-8")
-    dates = " ".join(_section(guide, "## Dates around the dry-season low").split())
+    dates = " ".join(_section(DATES.read_text(encoding="utf-8"), "## Dates around the dry-season low").split())
     assert "The months after the trough are not compared." in dates

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://tayerthiaggo.github.io/hydroseason/
+    about: Start here for how-to pages, the method and the output columns.

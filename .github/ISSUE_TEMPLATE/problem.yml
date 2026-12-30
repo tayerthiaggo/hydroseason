@@ -1,0 +1,28 @@
+name: Something went wrong
+description: An error, or a result that looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Leave out file paths, place names and data that you would not share.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Paste the whole error message if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: The code or command you ran
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: What `hydroseason doctor` prints
+      description: It lists your Python version and the optional packages it found.
+      render: text

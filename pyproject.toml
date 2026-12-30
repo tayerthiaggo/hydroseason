@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hydroseason"
 version = "0.3.0"
-description = "Remote-sensing-first hydro-year detection from monthly surface-water extent"
+description = "Find where each water year starts and ends, from satellite water maps"
 readme = "README.md"
 # Upper bound is deliberate, not conservatism-by-default: the raster/stac
 # extras pull native wheels (rasterio, GDAL, h5py, and user-installed
