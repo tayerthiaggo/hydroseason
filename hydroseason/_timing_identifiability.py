@@ -126,20 +126,23 @@ def _validate_tolerance(measurement_tolerance_pct: float) -> float:
     return float(measurement_tolerance_pct)
 
 
-def _resolution_pp(rows: pd.DataFrame) -> float:
-    if "n_valid" not in rows:
-        return 0.0
-    valid = pd.to_numeric(rows["n_valid"], errors="coerce")
-    positive = valid.loc[np.isfinite(valid) & valid.gt(0.0)]
-    return float(100.0 / positive.min()) if not positive.empty else 0.0
+def _counts_at(rows: pd.DataFrame, column: str, dates: pd.Index) -> np.ndarray:
+    """Finite pixel counts of ``column`` at ``dates``; empty when the record has none."""
+    if column not in rows:
+        return np.empty(0)
+    counts = pd.to_numeric(rows[column].loc[dates], errors="coerce").to_numpy(float, na_value=np.nan)
+    return counts[np.isfinite(counts)]
 
 
-def _peak_water_pixels(rows: pd.DataFrame) -> int | None:
-    if "n_water" not in rows:
-        return None
-    water = pd.to_numeric(rows["n_water"], errors="coerce")
-    finite = water.loc[np.isfinite(water)]
-    return int(finite.max()) if not finite.empty else None
+def _resolution_pp(rows: pd.DataFrame, dates: pd.Index) -> float:
+    valid = _counts_at(rows, "n_valid", dates)
+    positive = valid[valid > 0.0]
+    return float(100.0 / positive.min()) if len(positive) else 0.0
+
+
+def _peak_water_pixels(rows: pd.DataFrame, dates: pd.Index) -> int | None:
+    water = _counts_at(rows, "n_water", dates)
+    return int(water.max()) if len(water) else None
 
 
 @dataclass(frozen=True)
@@ -171,18 +174,18 @@ def annual_detectability(
     """
     maximum, minimum = float(values.max()), float(values.min())
     amplitude_pp = maximum - minimum
-    peak_rows = rows.loc[values.index[values == maximum]]
-    trough_rows = rows.loc[values.index[values == minimum]]
+    peak_dates = values.index[values == maximum]
+    trough_dates = values.index[values == minimum]
     detectability_floor_pp = max(
         float(measurement_tolerance_pp),
         float(noise_pp),
-        _resolution_pp(peak_rows),
-        _resolution_pp(trough_rows),
+        _resolution_pp(rows, peak_dates),
+        _resolution_pp(rows, trough_dates),
         float(np.finfo(float).eps),
     )
     at_or_below_floor = amplitude_pp <= detectability_floor_pp
     ratio = 0.0 if at_or_below_floor else float(amplitude_pp / detectability_floor_pp)
-    peak_n_water = _peak_water_pixels(peak_rows)
+    peak_n_water = _peak_water_pixels(rows, peak_dates)
     detectable = bool(
         amplitude_pp > 0.0
         and not at_or_below_floor

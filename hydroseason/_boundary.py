@@ -208,18 +208,26 @@ def _select_window_extreme(
     sign = 1.0 if kind == "min" else -1.0
     # Unknown invalid_pct (NaN) still counts as observed, as in candidate_usable.
     value_present = window["extent_pct"].notna() & ~window["invalid_pct"].ge(100.0)
-    all_obs = window.loc[value_present].copy()
+    all_obs = window.loc[value_present, "extent_pct"]
     n_usable = int(window.loc[window["candidate_usable"], "extent_pct"].notna().sum()) if "candidate_usable" in window.columns else int(len(all_obs))
     if len(all_obs) < config.min_usable_candidates:
         return BoundarySelection(None, np.nan, None, np.nan, None, None,
                                  "internal_gap", "unresolved", 0.0,
                                  expected_count, n_usable, None)
-    comparison_all = all_obs["extent_pct"] * sign
+    comparison_all = all_obs * sign
     raw_month = pd.Timestamp(comparison_all.idxmin())
-    raw_extent = float(all_obs.loc[raw_month, "extent_pct"])
+    raw_extent = float(all_obs.loc[raw_month])
+
+    def _stands_out(month: pd.Timestamp, extent_pct: float) -> bool:
+        """Whether the extremum lies far beyond the median of itself and its neighbours."""
+        if noise_pp <= 0 or month not in all_obs.index or len(all_obs) < 2:
+            return False
+        position = all_obs.index.get_loc(month)
+        local = float(np.median(comparison_all.to_numpy()[max(position - 1, 0):position + 2]))
+        return local - extent_pct * sign > config.anomaly_noise_scales * noise_pp
 
     # Screen for usable candidates with acceptable quality
-    usable_obs = window.loc[window["quality_state"].isin(["usable", "unknown"]) & window["extent_pct"].notna()].copy()
+    usable_obs = window.loc[window["quality_state"].isin(["usable", "unknown"]) & window["extent_pct"].notna(), "extent_pct"]
 
     raw_is_usable = bool(raw_month in usable_obs.index)
 
@@ -231,19 +239,14 @@ def _select_window_extreme(
             ambiguous = False
             selection_status: SelectionStatus = "low_quality"
         else:
-            local = comparison_all.rolling(3, center=True, min_periods=2).median()
-            residual = float(local.loc[selected_month] - (selected_extent_pct * sign)) if selected_month in local.index else 0.0
-            ambiguous = noise_pp > 0 and residual > config.anomaly_noise_scales * noise_pp
+            ambiguous = _stands_out(selected_month, selected_extent_pct)
             selection_status = "ambiguous" if ambiguous else "raw"
     else:
         # For trough selection: screen out cloud-corrupted low-quality months in favor of clear-sky usable minimum
         if len(usable_obs) > 0:
-            comparison_usable = usable_obs["extent_pct"] * sign
-            selected_month = pd.Timestamp(comparison_usable.idxmin())
-            selected_extent_pct = float(usable_obs.loc[selected_month, "extent_pct"])
-            local = comparison_all.rolling(3, center=True, min_periods=2).median()
-            residual = float(local.loc[selected_month] - (selected_extent_pct * sign)) if selected_month in local.index else 0.0
-            ambiguous = noise_pp > 0 and residual > config.anomaly_noise_scales * noise_pp
+            selected_month = pd.Timestamp((usable_obs * sign).idxmin())
+            selected_extent_pct = float(usable_obs.loc[selected_month])
+            ambiguous = _stands_out(selected_month, selected_extent_pct)
             if selected_month != raw_month:
                 selection_status: SelectionStatus = "quality_adjusted"
             elif ambiguous:
