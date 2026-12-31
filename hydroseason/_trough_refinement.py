@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from functools import lru_cache
+from functools import lru_cache, wraps
 from typing import Literal
 
 import numpy as np
@@ -166,6 +166,20 @@ def _weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
     return float(ordered_values[position])
 
 
+def _remember_fits(fit):
+    """Keep the results of ``fit``: every candidate block of a valley search pools the same runs of months again."""
+    @lru_cache(maxsize=8192)
+    def cached(values: bytes, weights: bytes, scale: float, huber_k: float):
+        return fit(np.frombuffer(values), np.frombuffer(weights), scale=scale, huber_k=huber_k)
+
+    @wraps(fit)
+    def remembered(values: np.ndarray, weights: np.ndarray, *, scale: float, huber_k: float):
+        return cached(values.tobytes(), weights.tobytes(), scale, huber_k)
+
+    return remembered
+
+
+@_remember_fits
 def _robust_location(
     values: np.ndarray,
     weights: np.ndarray,
@@ -219,6 +233,7 @@ def _robust_location(
     )
 
 
+@_remember_fits
 def _robust_isotonic(
     values: np.ndarray,
     weights: np.ndarray,
@@ -253,17 +268,18 @@ def _convex_loss(
     *,
     scale: float,
     huber_k: float,
-) -> float:
+) -> np.ndarray:
+    """Weighted loss of each curve in ``fitted``: one row per curve."""
     residual = values - fitted
     if scale == 0.0:
-        return float(np.sum(weights * np.abs(residual)))
+        return np.sum(weights * np.abs(residual), axis=-1)
     magnitude = np.abs(residual / scale)
     losses = np.where(
         magnitude <= huber_k,
         0.5 * np.square(magnitude),
         huber_k * magnitude - 0.5 * huber_k**2,
     )
-    return float(np.sum(weights * losses))
+    return np.sum(weights * losses, axis=-1)
 
 
 def _isotonic_branches(
@@ -292,6 +308,12 @@ def _isotonic_branches(
             huber_k=huber_k,
         )
     return branch
+
+
+def _valley_curves(branch: np.ndarray, levels: np.ndarray) -> np.ndarray:
+    """One fitted curve per low-state level: the branches, held at or above that level."""
+    levels = levels[:, None]
+    return np.where(np.isfinite(branch), np.maximum(branch, levels), levels)
 
 
 def _fit_valley_convex(
@@ -325,21 +347,10 @@ def _fit_valley_convex(
         active |= np.isfinite(branch) & (branch == upper)
         lower = upper
 
-    best_loss = np.inf
-    best_fitted = np.empty(values.size, dtype=float)
-    for level in levels:
-        fitted = np.where(np.isfinite(branch), np.maximum(branch, level), level)
-        loss = _convex_loss(
-            values,
-            fitted,
-            weights,
-            scale=scale,
-            huber_k=huber_k,
-        )
-        if loss < best_loss:
-            best_loss = loss
-            best_fitted = fitted
-    return best_fitted, best_loss
+    fitted = _valley_curves(branch, np.array(levels))
+    losses = _convex_loss(values, fitted, weights, scale=scale, huber_k=huber_k)
+    best = int(np.argmin(losses))  # the first of equal losses
+    return fitted[best], float(losses[best])
 
 
 @lru_cache(maxsize=8192)

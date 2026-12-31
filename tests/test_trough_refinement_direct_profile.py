@@ -10,7 +10,10 @@ from hydroseason._trough_refinement import (
     TroughRefinementPolicy,
     refine_trough_span,
 )
-from hydroseason._trough_refinement_direct_profile import refine_selected_span_direct_profile
+from hydroseason._trough_refinement_direct_profile import (
+    final_departure_index,
+    refine_selected_span_direct_profile,
+)
 
 
 def _prepared(values: list[float], start: str = "2020-01-01") -> pd.DataFrame:
@@ -513,3 +516,21 @@ class TestRecoveryWithinNoiseIsNotConfirmed:
         assert result.boundary == pd.Timestamp("2020-04-01")
         assert result.status == "confirmed"
         assert result.reason == "accepted"
+
+
+@pytest.mark.parametrize(
+    ("fitted", "reliable", "expected"),
+    [
+        ([9, 2, 1, 1, 2, 9], None, 3),
+        ([9, 2, 1, 1, 2, 9], [True, True, True, False, True, True], 2),
+        ([9, 2, 1, 1, 1, 1], None, None),  # the low run reaches the right edge
+        ([1, 1, 1, 2, 9, 9], None, None),  # the low run reaches the left edge
+        ([9, 8, 7, 7, 8, 9], None, None),  # nothing is low
+    ],
+)
+def test_final_departure_is_the_last_reliable_low_month_of_an_inner_run(fitted, reliable, expected):
+    found = final_departure_index(
+        np.array(fitted, dtype=float), level=1.0, margin=0.1, tolerance=0.0,
+        reliable=None if reliable is None else np.array(reliable),
+    )
+    assert found == expected
