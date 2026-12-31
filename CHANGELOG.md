@@ -5,6 +5,11 @@ All notable changes to HydroSeason are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-31
+
+The method is that of 0.3.0 (`hydroseason-v0.3.0`, same fingerprint). Dates,
+classes and percentages change only for the inputs named under Fixed.
+
 ### Changed
 - Water maps from a file (`run_hydroseason` on Zarr or NetCDF) are read about
   seven times faster when the file keeps a year of months in one chunk: each chunk is now

@@ -138,10 +138,10 @@ def test_docs_describe_seasonal_cv_skill_as_post_selection():
     assert "post-selection" in text
 
 
-def test_release_metadata_reports_030():
+def test_release_metadata_reports_the_version():
     import hydroseason
 
-    assert hydroseason.__version__.startswith("0.3.0")
+    assert hydroseason.__version__.startswith("0.3.1")
 
 
 @pytest.mark.slow
@@ -162,7 +162,7 @@ def test_built_distributions_do_not_bundle_calibration_reports(tmp_path):
     assert not any("calibration" in name for name in wheel_names)
 
 
-def minimal_release_tree(tmp_path, *, version="0.2.0"):
+def minimal_release_tree(tmp_path, *, version="0.2.0", policy=None):
     (tmp_path / "hydroseason").mkdir(parents=True, exist_ok=True)
     (tmp_path / "pyproject.toml").write_text(
         f'[project]\nname="hydroseason"\nversion="{version}"\n',
@@ -170,6 +170,9 @@ def minimal_release_tree(tmp_path, *, version="0.2.0"):
     )
     (tmp_path / "hydroseason" / "__init__.py").write_text(
         f'__version__ = "{version}"\n', encoding="utf-8"
+    )
+    (tmp_path / "hydroseason" / "_method_policy.py").write_text(
+        f'    policy_id="hydroseason-v{policy or version}",\n', encoding="utf-8"
     )
     (tmp_path / "CITATION.cff").write_text(
         f'version: "{version}"\ndate-released: "2026-09-15"\n',
@@ -264,6 +267,28 @@ def test_release_receipt_must_name_the_release_policy(tmp_path):
     )
     errors = validate_release_metadata(root, expected_tag="v0.3.0", require_released=True)
     assert any("policy ID 'hydroseason-v0.2.0'" in e for e in errors)
+
+
+def test_a_release_can_keep_the_method_of_an_earlier_one(tmp_path):
+    import json
+
+    root = minimal_release_tree(tmp_path, version="0.3.1", policy="0.3.0")
+    (root / "CHANGELOG.md").write_text("# Changelog\n## [0.3.1] - 2026-09-15\n", encoding="utf-8")
+    docs = root / "docs"
+    docs.mkdir()
+    errors = validate_release_metadata(root, expected_tag="v0.3.1", require_released=True)
+    assert any("docs/method-policy-v0.3.0.json does not exist" in e for e in errors)
+
+    (docs / "method-policy-v0.3.0.json").write_text("{}", encoding="utf-8")
+    (docs / "method-policy-v0.3.0-validation.json").write_text(
+        json.dumps({"release_decision": "pass", "method_policy_id": "hydroseason-v0.3.0"}),
+        encoding="utf-8",
+    )
+    assert validate_release_metadata(root, expected_tag="v0.3.1", require_released=True) == []
+
+    (root / "hydroseason" / "_method_policy.py").write_text("", encoding="utf-8")
+    errors = validate_release_metadata(root, expected_tag="v0.3.1", require_released=True)
+    assert any("names no method policy" in e for e in errors)
 
 
 def test_release_metadata_enforces_tracked_gitignored_scope(tmp_path):
