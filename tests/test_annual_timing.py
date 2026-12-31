@@ -9,7 +9,7 @@ from hydroseason._circular_timing import (
     shortest_circular_span,
     summarise_annual_timing,
 )
-from hydroseason._harmonic import _year_matrices, retained_modes
+from hydroseason._harmonic import _design, _fold_scores, _year_matrices, retained_modes
 from hydroseason._state_input import candidate_weights, prepare_monthly_extent
 
 
@@ -282,3 +282,23 @@ def test_antipodal_offset_uses_negative_endpoint_of_half_open_window():
     offsets = _circular_offsets(np.asarray([np.pi]), centre=0.0)
 
     assert offsets.tolist() == pytest.approx([-6.0])
+
+
+def test_fold_scores_equal_a_refit_without_each_year():
+    rng = np.random.default_rng(3)
+    values = rng.gamma(2.0, 1.0, (8, 12))
+    weights = rng.uniform(0.2, 1.0, (8, 12))
+    weights[4] = 0.0  # a year without any weight gives no fold
+    values[2, 5], weights[2, 5] = np.nan, 0.0
+    skills, pooled_fit, pooled_mean = _fold_scores(values, weights, 1)
+    observed, design = np.nan_to_num(values), _design(1)
+    fit_errors, mean_errors = [], []
+    for year in (0, 1, 2, 3, 5, 6, 7):
+        others = np.arange(8) != year
+        root = np.sqrt(weights[others].ravel())
+        fitted = np.linalg.lstsq(np.tile(design, (7, 1)) * root[:, None], observed[others].ravel() * root, rcond=None)[0]
+        mean = np.average(observed[others], weights=weights[others])
+        fit_errors.append(np.sum(weights[year] * (observed[year] - design @ fitted) ** 2))
+        mean_errors.append(np.sum(weights[year] * (observed[year] - mean) ** 2))
+    np.testing.assert_allclose(skills, 1.0 - np.divide(fit_errors, mean_errors))
+    np.testing.assert_allclose([pooled_fit, pooled_mean], [sum(fit_errors), sum(mean_errors)])

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from numbers import Integral
 from typing import Literal
 
@@ -21,6 +22,7 @@ def _design_for_months(month: np.ndarray, order: int) -> np.ndarray:
     return np.column_stack(columns)
 
 
+@lru_cache(maxsize=None)
 def _design(order: int) -> np.ndarray:
     """Fixed 12-row harmonic design over January..December."""
     return _design_for_months(_ALL_MONTHS, order)
@@ -56,27 +58,25 @@ def _year_matrices(prepared: pd.DataFrame, weights: pd.Series) -> tuple[np.ndarr
     return years, values, weight_matrix
 
 
-def _year_gram(
-    values_row: np.ndarray,
-    weights_row: np.ndarray,
+def _year_grams(
+    values: np.ndarray,
+    weights: np.ndarray,
     design: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, float, float]:
-    """Weighted normal-equation contributions from one year.
+) -> tuple[np.ndarray, np.ndarray]:
+    """Weighted normal-equation contributions, one Gram matrix and one moment vector per year.
 
     Returning per-year Gram pieces is what makes leave-one-year-out cheap:
     training on all-but-one year is a subtraction, not a refit.
     """
-    safe_values = np.where(np.isfinite(values_row), values_row, 0.0)
-    weighted = design * weights_row[:, None]
-    gram = weighted.T @ design
-    moment = weighted.T @ safe_values
-    return gram, moment, float(weights_row.sum()), float(np.sum(weights_row * safe_values**2))
+    safe_values = np.where(np.isfinite(values), values, 0.0)
+    weighted = (design * weights[:, :, None]).swapaxes(1, 2)
+    return weighted @ design, (weighted @ safe_values[:, :, None])[:, :, 0]
 
 
-def _solve_gram(gram: np.ndarray, moment: np.ndarray) -> np.ndarray | None:
-    """Solve normal equations, returning None rather than raising when singular."""
+def _solve_gram(grams: np.ndarray, moments: np.ndarray) -> np.ndarray | None:
+    """Solve one or more sets of normal equations, returning None rather than raising when one is singular."""
     try:
-        return np.linalg.solve(gram, moment)
+        return np.linalg.solve(grams, moments[..., None])[..., 0]
     except np.linalg.LinAlgError:
         return None
 
@@ -103,48 +103,40 @@ def _fold_scores(values: np.ndarray, weights: np.ndarray, order: int) -> tuple[l
     if n_years < 2:
         return None
 
-    grams, moments, weight_sums = [], [], []
-    for row in range(n_years):
-        gram, moment, weight_sum, _ = _year_gram(values[row], weights[row], design)
-        grams.append(gram)
-        moments.append(moment)
-        weight_sums.append(weight_sum)
-    total_gram = np.sum(grams, axis=0)
-    total_moment = np.sum(moments, axis=0)
-    total_weight = float(np.sum(weight_sums))
+    grams, moments = _year_grams(values, weights, design)
+    weight_sums = weights.sum(axis=1)
+
+    # One fold per year with any weight: trained on all other years, tested on that one.
+    folds = np.flatnonzero(weight_sums > 0.0)
+    if not len(folds):
+        return None
+    test_weights = weights[folds]
+    n_train_observations = np.count_nonzero(weights) - np.count_nonzero(test_weights, axis=1)
+    if n_train_observations.min() <= n_coefficients + 1:
+        return None
+    train_weights = weight_sums.sum() - weight_sums[folds]
+    if train_weights.min() <= 0.0:
+        return None
+    train_moments = moments.sum(axis=0) - moments[folds]
+    betas = _solve_gram(grams.sum(axis=0) - grams[folds], train_moments)
+    if betas is None:
+        return None
+    # The intercept moment divided by total weight IS the weighted mean,
+    # so the order-0 null costs no extra fit.
+    null_predictions = train_moments[:, :1] / train_weights[:, None]
+
+    observed = np.where(np.isfinite(values[folds]), values[folds], 0.0)
+    predicted = (design @ betas[:, :, None])[:, :, 0]
+    candidate_sses = np.sum(test_weights * (observed - predicted) ** 2, axis=1).tolist()
+    null_sses = np.sum(test_weights * (observed - null_predictions) ** 2, axis=1).tolist()
 
     fold_skills: list[float] = []
     pooled_candidate = 0.0
     pooled_null = 0.0
-    for row in range(n_years):
-        test_weights = weights[row]
-        if test_weights.sum() <= 0.0:
-            continue
-        n_train_observations = int(np.count_nonzero(weights) - np.count_nonzero(test_weights))
-        if n_train_observations <= n_coefficients + 1:
-            return None
-
-        beta = _solve_gram(total_gram - grams[row], total_moment - moments[row])
-        if beta is None:
-            return None
-
-        train_weight_total = total_weight - weight_sums[row]
-        if train_weight_total <= 0.0:
-            return None
-        # The intercept moment divided by total weight IS the weighted mean,
-        # so the order-0 null costs no extra fit.
-        null_prediction = (total_moment[0] - moments[row][0]) / train_weight_total
-
-        observed = np.where(np.isfinite(values[row]), values[row], 0.0)
-        predicted = design @ beta
-        candidate_sse = float(np.sum(test_weights * (observed - predicted) ** 2))
-        null_sse = float(np.sum(test_weights * (observed - null_prediction) ** 2))
+    for candidate_sse, null_sse in zip(candidate_sses, null_sses):
         pooled_candidate += candidate_sse
         pooled_null += null_sse
         fold_skills.append(1.0 - candidate_sse / null_sse if null_sse > 0.0 else 0.0)
-
-    if not fold_skills:
-        return None
     return fold_skills, pooled_candidate, pooled_null
 
 
@@ -187,8 +179,7 @@ def select_harmonic_order(
     design = _design(chosen)
     gram = np.zeros((design.shape[1], design.shape[1]))
     moment = np.zeros(design.shape[1])
-    for row in range(values.shape[0]):
-        year_gram, year_moment, _, _ = _year_gram(values[row], weights[row], design)
+    for year_gram, year_moment in zip(*_year_grams(values, weights, design)):
         gram += year_gram
         moment += year_moment
     coefficients = _solve_gram(gram, moment)
@@ -280,13 +271,11 @@ def _rotate_years(
     observed. Gaps roll with them, so each year keeps its own shape, spacing and
     missingness; only its alignment with the calendar is destroyed.
     """
-    rotated_values = np.empty_like(values)
-    rotated_weights = np.empty_like(weights)
-    for row in range(values.shape[0]):
-        shift = int(offsets[row])
-        rotated_values[row] = np.roll(values[row], shift)
-        rotated_weights[row] = np.roll(weights[row], shift)
-    return rotated_values, rotated_weights
+    source_month = (np.arange(_MONTHS_PER_YEAR) - offsets[:, None]) % _MONTHS_PER_YEAR
+    return (
+        np.take_along_axis(values, source_month, axis=1),
+        np.take_along_axis(weights, source_month, axis=1),
+    )
 
 
 def _null_skills(
