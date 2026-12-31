@@ -22,8 +22,9 @@ def _join_conditions(recharge: str, refuge: str) -> str:
     return _JOINT_STATE_MAP.get((recharge, refuge), "typical_or_mixed")
 
 
-def _empirical_percentile(value: float, reference: pd.Series) -> float:
-    clean = reference.dropna().to_numpy(float)
+def _empirical_percentile(value: float, reference: pd.Series | np.ndarray) -> float:
+    clean = np.asarray(reference, dtype=float)
+    clean = clean[~np.isnan(clean)]
     if not len(clean):
         return np.nan
     return 100.0 * (np.sum(clean < value) + 0.5 * np.sum(clean == value)) / len(clean)
@@ -315,21 +316,25 @@ def compute_monthly_surface_water_condition(
         if reference_start is None or reference_end is None:
             raise ValueError("reference_start and reference_end must be supplied together.")
         reference_mask &= frame.index.to_series().between(pd.Timestamp(reference_start), pd.Timestamp(reference_end)).to_numpy()
+    calendar_month = pd.DatetimeIndex(frame.index).month.to_numpy()
+    extents = frame["extent_pct"].to_numpy(float)
+    in_reference = reference_mask.to_numpy(bool)
     rows = []
-    for date, row in frame.iterrows():
-        baseline = frame.loc[reference_mask & (frame.index.month == date.month), "extent_pct"]
-        if date in baseline.index:
-            baseline = baseline.drop(index=date)
-        usable = bool(row["candidate_usable"])
-        median = float(baseline.median()) if len(baseline) else np.nan
+    for position, (extent_pct, usable, quality_state) in enumerate(
+        zip(extents, frame["candidate_usable"], frame["quality_state"])
+    ):
+        others = in_reference & (calendar_month == calendar_month[position])
+        others[position] = False
+        baseline = extents[others]
+        median = float(np.median(baseline)) if len(baseline) else np.nan
         rows.append(
             {
-                "extent_pct": row["extent_pct"],
+                "extent_pct": extent_pct,
                 "reference_median_pct": median,
-                "anomaly_pct": float(row["extent_pct"] - median) if usable and pd.notna(median) else np.nan,
-                "condition_percentile": _empirical_percentile(float(row["extent_pct"]), baseline) if usable else np.nan,
-                "reference_n": int(len(baseline)),
-                "quality_state": row["quality_state"],
+                "anomaly_pct": float(extent_pct - median) if usable and pd.notna(median) else np.nan,
+                "condition_percentile": _empirical_percentile(extent_pct, baseline) if usable else np.nan,
+                "reference_n": len(baseline),
+                "quality_state": quality_state,
             }
         )
     return pd.DataFrame(rows, index=frame.index)
