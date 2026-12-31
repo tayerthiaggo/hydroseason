@@ -1,6 +1,6 @@
 import pandas as pd
 
-from hydroseason._report_html import _year_cards, render_report_html
+from hydroseason._report_html import _browser_rows, _year_cards, render_report_html
 
 
 def _monthly(start="2005-01-01", periods=24):
@@ -438,3 +438,13 @@ def test_report_legend_toggles_event_and_low_spell_shading():
     # Shape names are "<kind>:<key>"; the handler matches that prefix.
     assert ': eventShading + ":";' in html
     assert set(EVENT_SHADE_COLORS) == {"event", "low_spell"}
+
+
+def test_browser_rows_flag_months_inside_events_and_low_spells():
+    month = pd.Timestamp
+    events = pd.DataFrame({"start": [month("2005-02-01"), month("2005-06-01")], "end": [month("2005-03-01"), pd.NaT]})
+    low_spells = pd.DataFrame({"start": [month("2005-05-01")], "end": [month("2005-05-01")]})
+    rows = _browser_rows(_monthly(periods=6), events, low_spells)
+    assert [row["wet_event"] for row in rows] == ["No", "Yes", "Yes", "No", "No", "No"]
+    assert [row["low_extent_spell"] for row in rows] == ["No", "No", "No", "No", "Yes", "No"]
+    assert rows[0]["display_date"] == "Jan 2005" and rows[0]["year"] == 2005
