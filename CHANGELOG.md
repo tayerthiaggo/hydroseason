@@ -63,6 +63,8 @@ classes and percentages change only for the inputs named under Fixed.
   unclear pandas error; it now names the months.
 - The error about duplicate months now says what to do when the dates are
   written day first.
+- On Windows, the first look at an area could stop after its download when a
+  virus scanner held the new cache folder for a moment. It now tries again.
 
 ## [0.3.0] - 2026-11-11
 

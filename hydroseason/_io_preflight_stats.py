@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from hydroseason._fsutil import (
     _read_json,
+    _rename_dir,
     _sha256_digest,
     _write_json_atomic,
 )
@@ -341,7 +342,7 @@ def _write_cache(cache_dir: Path, *, dataset: "xr.Dataset", manifest: dict[str, 
         _write_json_atomic(temp_dir / _MANIFEST_FILENAME, manifest)
         if final_dir.exists():
             shutil.rmtree(final_dir, ignore_errors=True)
-        os.replace(str(temp_dir), str(final_dir))
+        _rename_dir(temp_dir, final_dir)
     except BaseException:
         shutil.rmtree(temp_dir, ignore_errors=True)
         raise
