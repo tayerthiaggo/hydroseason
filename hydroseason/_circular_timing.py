@@ -45,25 +45,16 @@ def _weighted_resultant(angles: np.ndarray, weights: np.ndarray) -> complex:
     return complex(np.sum(weights * np.exp(1j * angles)) / total)
 
 
-def _weighted_kuiper(angles: np.ndarray, weights: np.ndarray) -> float:
-    """Kuiper statistic on a weighted sample of circular phases."""
-    if len(angles) == 0:
-        return 0.0
+def _weighted_kuiper(angles: np.ndarray, weights: np.ndarray) -> np.ndarray:
+    """Kuiper statistic of weighted circular phases, one per row of ``angles``."""
     phases = np.mod(angles / (2.0 * np.pi), 1.0)
-    order = np.argsort(phases)
-    ordered_phases = phases[order]
+    order = np.argsort(phases, axis=-1)
+    ordered_phases = np.take_along_axis(phases, order, axis=-1)
     ordered_weights = weights[order]
-    total = float(ordered_weights.sum())
-    if total <= 0.0:
-        return 0.0
-    upper = np.cumsum(ordered_weights) / total
+    total = ordered_weights.sum(axis=-1, keepdims=True)
+    upper = np.cumsum(ordered_weights, axis=-1) / total
     lower = upper - ordered_weights / total
-    return float(np.max(upper - ordered_phases) + np.max(ordered_phases - lower))
-
-
-def _rotate_month_set(months: tuple[int, ...], offset: int) -> tuple[int, ...]:
-    """Shift a month set around the calendar circle, preserving its spacing."""
-    return tuple(((month - 1 + offset) % _MONTHS_PER_YEAR) + 1 for month in months)
+    return np.max(upper - ordered_phases, axis=-1) + np.max(ordered_phases - lower, axis=-1)
 
 
 def _circular_offsets(angles: np.ndarray, centre: float) -> np.ndarray:
@@ -137,23 +128,24 @@ def summarise_annual_timing(
     bootstrap_rng = np.random.default_rng(bootstrap_seed)
     null_rng = np.random.default_rng(null_seed)
 
+    entry_year = np.repeat(np.arange(n_years), [len(months) for months in cleaned])
+    year_entries = [np.flatnonzero(entry_year == year) for year in range(n_years)]
+
     # Resample YEARS, not expanded entries.
     draws = bootstrap_rng.integers(0, n_years, size=(int(n_resamples), n_years))
     bootstrap_lengths = np.empty(int(n_resamples), dtype=float)
     for position, row in enumerate(draws):
-        drawn_angles, drawn_weights = _expand_year_weights([cleaned[index] for index in row])
-        bootstrap_lengths[position] = abs(_weighted_resultant(drawn_angles, drawn_weights))
+        drawn = np.concatenate([year_entries[year] for year in row])
+        bootstrap_lengths[position] = abs(_weighted_resultant(angles[drawn], weights[drawn]))
     alpha = (1.0 - float(confidence)) / 2.0
     ci_low, ci_high = np.percentile(bootstrap_lengths, [100.0 * alpha, 100.0 * (1.0 - alpha)])
 
     observed_stat = _weighted_kuiper(angles, weights)
     n_null = max(int(n_resamples), 999)
     offsets = null_rng.integers(0, _MONTHS_PER_YEAR, size=(n_null, n_years))
-    null_stats = np.empty(n_null, dtype=float)
-    for position, row in enumerate(offsets):
-        rotated = [_rotate_month_set(months, int(offset)) for months, offset in zip(cleaned, row)]
-        null_angles, null_weights = _expand_year_weights(rotated)
-        null_stats[position] = _weighted_kuiper(null_angles, null_weights)
+    # Each year's month set moves around the calendar circle by its own offset and keeps its spacing.
+    rotated = (np.concatenate(cleaned) - 1 + offsets[:, entry_year]) % _MONTHS_PER_YEAR
+    null_stats = _weighted_kuiper(2.0 * np.pi * rotated / _MONTHS_PER_YEAR, weights)
     uniformity_p = (1.0 + np.count_nonzero(null_stats >= observed_stat)) / (n_null + 1.0)
 
     if concentration <= np.finfo(float).eps:
