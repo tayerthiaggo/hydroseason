@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from hydroseason._state_input import prepare_monthly_extent
@@ -7,6 +8,8 @@ from hydroseason._trough_refinement import (
     PeakBoundary,
     TroughRefinementPolicy,
     TroughRefinementResult,
+    _robust_isotonic,
+    _robust_location,
     refine_trough_span,
 )
 
@@ -592,3 +595,13 @@ def test_selected_but_timing_unresolved_peak_disables_refinement():
 
     assert result.status == "unavailable"
     assert result.reason == "missing_or_unresolved_peak"
+
+
+def test_remembered_fits_read_whole_numbers_as_numbers() -> None:
+    values, weights = np.array([3, 1, 2]), np.array([1, 1, 1])
+    for fit in (_robust_location, _robust_isotonic):
+        for scale in (0.0, 1.0):
+            np.testing.assert_array_equal(
+                fit(values, weights, scale=scale, huber_k=1.345),
+                fit(values.astype(float), weights.astype(float), scale=scale, huber_k=1.345),
+            )

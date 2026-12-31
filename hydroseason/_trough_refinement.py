@@ -174,6 +174,7 @@ def _remember_fits(fit):
 
     @wraps(fit)
     def remembered(values: np.ndarray, weights: np.ndarray, *, scale: float, huber_k: float):
+        values, weights = np.asarray(values, dtype=float), np.asarray(weights, dtype=float)  # what frombuffer reads
         return cached(values.tobytes(), weights.tobytes(), scale, huber_k)
 
     return remembered

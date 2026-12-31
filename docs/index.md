@@ -27,7 +27,7 @@ instead.
 
 ## Start
 
-[Get started](get-started.md) runs a real record in about ten seconds.
+[Get started](get-started.md) runs a real record in a few seconds.
 The [Usage Guide](guide.md) then shows how to use your own table, your own
 maps, or only an outline of your area.
 

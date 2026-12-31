@@ -39,7 +39,7 @@ It is for hydrologists, ecologists and water managers. You get a report that ope
 
 ## Try it
 
-No data needed. This runs a real 21-year record in about ten seconds.
+No data needed. This runs a real 21-year record in a few seconds.
 
 ```bash
 pip install hydroseason

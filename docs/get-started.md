@@ -26,7 +26,7 @@ print(result.analysis.regime.regime)   # seasonal
 print(result.artifacts.html)           # open this file in a browser
 ```
 
-It takes about ten seconds and writes everything to the folder `fitzroy`.
+It takes a few seconds and writes everything to the folder `fitzroy`.
 
 ## 3. Read the report
 
