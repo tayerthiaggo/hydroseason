@@ -1233,4 +1233,17 @@ def test_a_record_with_no_quality_problem_flags_no_anomalous_peaks():
     assert not result["status_reason"].eq("peak_quality_anomalous").any()
 
 
+def test_rewetting_pulses_need_a_rise_between_usable_months_that_follow_each_other():
+    from hydroseason._dynamic_year import _rewetting_pulses
 
+    recession = pd.DataFrame(
+        {
+            #               one pulse of two months | too small | next month unusable | after a gap
+            "extent_pct": [9.0, 5.0, 6.0, 7.0, 3.0, 3.05, 2.0, 8.0, 1.0, 4.0],
+            "candidate_usable": [True] * 7 + [False] + [True] * 2,
+        },
+        index=pd.DatetimeIndex([*pd.date_range("2020-01-01", periods=9, freq="MS"), pd.Timestamp("2020-11-01")]),
+    )
+    assert _rewetting_pulses(recession, noise_pp=0.1) == 1
+    assert _rewetting_pulses(recession, noise_pp=0.0) == 2
+    assert _rewetting_pulses(recession.iloc[:1], noise_pp=0.0) == 0

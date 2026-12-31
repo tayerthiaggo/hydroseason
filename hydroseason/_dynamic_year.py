@@ -458,6 +458,19 @@ def _confidence(cycle: pd.DataFrame, boundary_status: str) -> str:
     return "high" if score >= 0.80 else "medium" if score >= 0.60 else "low"
 
 
+def _rewetting_pulses(recession: pd.DataFrame, noise_pp: float) -> int:
+    """Number of separate rises above the noise, between usable months that follow each other."""
+    usable = recession["candidate_usable"].to_numpy(bool)
+    month_number = recession.index.year * 12 + recession.index.month
+    rise = (
+        usable[1:]
+        & usable[:-1]
+        & (np.diff(month_number) == 1)
+        & (np.diff(recession["extent_pct"].to_numpy(float)) > noise_pp)
+    )
+    return int(np.count_nonzero(np.diff(rise.astype(int), prepend=0) == 1))
+
+
 def _blank_cycle(opportunity: pd.Series) -> dict:
     row = {column: np.nan for column in ANNUAL_COLUMNS}
     row.update(
@@ -858,20 +871,7 @@ def _assemble_dynamic_cycle(
     half_candidates = post_peak.loc[post_peak <= target]
     half = pd.Timestamp(half_candidates.index[0]) if len(half_candidates) else pd.NaT
     midpoint = _nearest_month(post_peak.index, peak, trough)
-    post = cycle.loc[peak:end, ["extent_pct", "candidate_usable"]]
-    delta = post["extent_pct"].diff()
-    month_number = post.index.year * 12 + post.index.month
-    adjacent = pd.Series(
-        np.diff(month_number, prepend=month_number[0] - 1) == 1,
-        index=post.index,
-    )
-    rise = (
-        post["candidate_usable"]
-        & post["candidate_usable"].shift(fill_value=False)
-        & adjacent
-        & delta.gt(noise_pp)
-    )
-    pulses = int((rise & ~rise.shift(fill_value=False)).sum())
+    pulses = _rewetting_pulses(cycle.loc[peak:end], noise_pp)
     secondary = (
         _secondary_extrema(usable, peak, trough)
         if pattern is not None and pattern.pattern == "bimodal_or_complex"
