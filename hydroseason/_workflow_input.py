@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Literal
 
-import numpy as np
 import pandas as pd
 
 from .hydro_year import monthly_water_extent
@@ -48,7 +48,10 @@ def _normalise_extent_frame(
     out.index.name = None  # Normalize index name
     if out.index.has_duplicates:
         duplicates = sorted(out.index[out.index.duplicated()].strftime("%Y-%m").unique())
-        raise ValueError(f"Extent input contains duplicate months: {duplicates}.")
+        raise ValueError(
+            f"Extent input contains duplicate months: {duplicates}. "
+            "If the dates are written day first, write them as yyyy-mm-dd."
+        )
     out["extent_pct"] = pd.to_numeric(out["extent_pct"], errors="raise")
     if "invalid_pct" in out.columns:
         out["invalid_pct"] = pd.to_numeric(out["invalid_pct"], errors="raise")
@@ -97,13 +100,16 @@ def _summarise_mask(mask, *, start_date: str | None, end_date: str | None) -> pd
         raise ValueError("Canonical water masks require exactly time, y, and x dimensions.")
     if mask.sizes["time"] == 0:
         raise ValueError("Canonical water mask has no time steps.")
-    if mask.dtype.kind in "iu":  # whole numbers: the smallest and the largest settle it, about ten times faster
+    if mask.dtype.kind in "iub":  # whole numbers and true/false: the smallest and the largest settle it, about ten times faster
         valid_codes = (mask.min() >= -2) & (mask.max() <= 1)
     else:
-        valid_codes = mask.astype("int16").isin(np.array([-2, -1, 0, 1], dtype=np.int16)).all()
+        valid_codes = (mask.isin([-2, -1, 0, 1]) | mask.isnull()).all()
     scalar = valid_codes.compute() if hasattr(valid_codes.data, "compute") else valid_codes
     if not bool(scalar.item()):
-        raise ValueError("Canonical water mask contains values outside canonical values: -2, -1, 0, and 1.")
+        raise ValueError(
+            "Canonical water mask contains values outside canonical values: -2, -1, 0, and 1. "
+            "Write cells without data as -1 (or as NaN in a float map), not as 255 or another fill value."
+        )
     source_time = pd.DatetimeIndex(mask.time.values).to_period("M").to_timestamp()
     mask = mask.assign_coords(time=("time", source_time))
     start = pd.Timestamp(start_date).to_period("M").to_timestamp() if start_date else source_time.min()
@@ -113,6 +119,11 @@ def _summarise_mask(mask, *, start_date: str | None, end_date: str | None) -> pd
     mask = mask.sel(time=slice(start, end))
     if mask.sizes["time"] == 0:
         raise ValueError("Water mask has no months inside the requested date range.")
+    # Counting needs about four times one chunk of memory in each thread, so a chunk above 32 MB (a file saved
+    # as one block) is counted twelve months at a time.
+    chunk = {dim: max(mask.chunksizes.get(dim, (1,))) for dim in mask.dims}
+    if chunk["time"] > 12 and math.prod(chunk.values()) * mask.dtype.itemsize > 32 * 2**20:
+        mask = mask.chunk(time=12)
     mask = complete_monthly_axis(mask, str(start.date()), str(end.date()))
     # As many months at once as one chunk of the source holds: fewer would unpack every chunk again for each block.
     return monthly_water_extent(mask, time_block=max(mask.chunksizes.get("time", (1,))))

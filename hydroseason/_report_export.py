@@ -8,6 +8,8 @@ and optional rainfall month alignment. Do not infer membership by row position.
 """
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 import tempfile
 from pathlib import Path
@@ -18,6 +20,7 @@ import pandas as pd
 
 from ._condition import compute_monthly_surface_water_condition
 from ._events import _empty_events, _empty_low_spells
+from ._fsutil import _retry_while_held
 from ._phase import empty_monthly_phase
 from ._state_input import prepare_monthly_extent
 
@@ -145,9 +148,13 @@ LOW_SPELL_CSV_COLUMNS = [
 
 
 def safe_stem(name: str) -> str:
-    """Sanitize catchment name into safe filename stem."""
+    """Sanitize catchment name into safe filename stem; a safe stem comes back unchanged."""
     stem = re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-")
-    return stem or "catchment"
+    if not stem or len(stem) > 80:  # the hash keeps two such names apart
+        stem = f"{stem[:71].strip('-') or 'catchment'}-{hashlib.sha256(name.encode()).hexdigest()[:8]}"
+    if re.fullmatch(r"con|prn|aux|nul|(com|lpt)[1-9]", stem):  # device names, no file on Windows
+        stem += "-area"
+    return stem
 
 
 def normalise_report_name(name: str | None) -> str:
@@ -266,6 +273,9 @@ def build_monthly_export(
             rf_df.index = pd.to_datetime(rf_df.index)
 
         rf_df.index = rf_df.index.to_period("M").to_timestamp()
+        if rf_df.index.has_duplicates:
+            duplicates = sorted(rf_df.index[rf_df.index.duplicated()].strftime("%Y-%m").unique())
+            raise ValueError(f"Rainfall input contains duplicate months: {duplicates}.")
 
         val_col = "rainfall_mm" if "rainfall_mm" in rf_df.columns else rf_df.columns[0]
         rain_series = pd.to_numeric(rf_df[val_col], errors="coerce")
@@ -380,29 +390,26 @@ def build_user_monthly_export(
 
 
 def build_user_hydro_years_export(hydro_years: pd.DataFrame) -> pd.DataFrame:
-    """Project dynamic and fixed HY detector rows into one readable schema."""
+    """Project the dynamic detector's rows into the readable CSV schema."""
     out = pd.DataFrame(index=hydro_years.index)
     aliases = {
         "catchment": ("catchment",),
         "hy_year": ("hy_year",),
-        "start_date": ("hy_start", "start"),
-        "end_date": ("hy_end", "end"),
+        "start_date": ("hy_start",),
+        "end_date": ("hy_end",),
         "peak_date": ("peak_month",),
-        "mid_dry_date": ("temporal_mid_dry_month", "mid_dry_month"),
-        "trough_date": ("trough_month", "end_dry_month"),
+        "mid_dry_date": ("temporal_mid_dry_month",),
+        "trough_date": ("trough_month",),
         "peak_extent_pct": ("peak_extent_pct",),
-        "mid_dry_extent_pct": (
-            "temporal_mid_dry_extent_pct",
-            "mid_extent_pct",
-        ),
-        "trough_extent_pct": ("trough_extent_pct", "end_dry_extent_pct"),
+        "mid_dry_extent_pct": ("temporal_mid_dry_extent_pct",),
+        "trough_extent_pct": ("trough_extent_pct",),
         "peak_invalid_pct": ("peak_invalid_pct",),
         "mid_dry_invalid_pct": (
             "mid_dry_invalid_pct",
             "temporal_mid_dry_invalid_pct",
         ),
         "trough_invalid_pct": ("trough_invalid_pct",),
-        "drawdown_pct": ("drawdown_pct", "amplitude_pct"),
+        "drawdown_pct": ("drawdown_pct",),
         "annual_condition": ("annual_condition", "annual_condition_qualified"),
         "confidence": ("confidence",),
         "status": ("status",),
@@ -447,12 +454,9 @@ def build_user_hydro_years_export(hydro_years: pd.DataFrame) -> pd.DataFrame:
 
     # A public exact-date field is populated only when timing status is
     # "point": an interval, broad or unresolved extremum has no defensible single
-    # date. Callers whose frame carries no timing_status (the fixed-window
-    # detector) keep the original, unconditional date behaviour.
-    if "peak_timing_status" in out.columns:
-        out.loc[out["peak_timing_status"] != "point", "peak_date"] = pd.NaT
-    if "trough_timing_status" in out.columns:
-        out.loc[out["trough_timing_status"] != "point", "trough_date"] = pd.NaT
+    # date, and neither has a row without a timing status.
+    out.loc[out["peak_timing_status"] != "point", "peak_date"] = pd.NaT
+    out.loc[out["trough_timing_status"] != "point", "trough_date"] = pd.NaT
 
     # Stable empty files still have the same header as populated files.
     return out.reindex(columns=HY_CSV_COLUMNS).reset_index(drop=True)
@@ -496,28 +500,15 @@ def build_user_low_spells_export(
 
 def _write_text_atomic(path: Path, text: str, *, newline: str | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_name = None
+    tmp = tempfile.NamedTemporaryFile(
+        mode="w", dir=path.parent, delete=False, suffix=".tmp", encoding="utf-8", newline=newline
+    )
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", dir=path.parent, delete=False, suffix=".tmp", encoding="utf-8", newline=newline
-        ) as tmp:
+        with tmp:
             tmp.write(text)
-            tmp_name = tmp.name
-        Path(tmp_name).replace(path)
-    except PermissionError:
-        if tmp_name is not None:
-            try:
-                Path(tmp_name).unlink(missing_ok=True)
-            except Exception:
-                pass
-        path.write_text(text, encoding="utf-8", newline=newline)
-    except Exception:
-        if tmp_name is not None:
-            try:
-                Path(tmp_name).unlink(missing_ok=True)
-            except Exception:
-                pass
-        raise
+        _retry_while_held(lambda: os.replace(tmp.name, path))
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
 
 
 def write_report_csvs(

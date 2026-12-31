@@ -18,6 +18,11 @@ extent = load_extent_csv("monthly_extent.csv", date_col="date", value_col="exten
 analysis = analyze_catchment(extent)
 ```
 
+Without an `invalid_pct` column, `analyze_catchment` treats the coverage of
+every month as unknown: no year gets more than low confidence, and dates can
+differ from `run_hydroseason`, which takes such a table as already screened. If
+yours is, set `extent["invalid_pct"] = 0.0` first and both give the same result.
+
 ### Rasters or local Zarr
 
 Requires `pip install "hydroseason[raster]"`.

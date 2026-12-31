@@ -285,6 +285,25 @@ def test_open_wo_statistics_frequency_nodata_where_inputs_are_nodata(monkeypatch
     assert bool(np.isnan(frequency.values[0, 0]))
 
 
+def test_open_wo_statistics_sums_the_largest_counts_in_four_bytes(monkeypatch):
+    import hydroseason._io_dea_stats as mod
+
+    def two_slices_at_the_int16_limit(items, **kwargs):
+        one = _dask_dataset(items, **kwargs)
+        full = one.where(one < 0, 32767).astype(np.int16)
+        return xr.concat([full, full], dim="time")
+
+    items = [_FakeItem("item-1", "2020-06-01T00:00:00Z")]
+    _install_stac_fakes(monkeypatch, items, two_slices_at_the_int16_limit, module=mod)
+
+    result = open_wo_statistics(_aoi())
+
+    for band in ("count_wet", "count_clear"):
+        assert result[band].dtype == np.int32
+        assert (result[band].values[1:] == 2 * 32767).all()
+    assert (result["frequency"].values[1:] == 100.0).all()
+
+
 def test_open_wo_statistics_records_provenance(monkeypatch):
     import hydroseason._io_dea_stats as mod
 

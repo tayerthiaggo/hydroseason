@@ -49,7 +49,13 @@ result = run_hydroseason(
 ```
 
 Optional `invalid_pct` defaults to `0.0`, treating the CSV as an
-already-screened series.
+already-screened series. An empty cell in a column that is there means that the
+coverage of that month is unknown. The
+[building blocks](advanced.md#extent-csv-core-install) read a missing column as
+unknown too, so the same table can give other dates there.
+
+Write dates as yyyy-mm-dd. Dates written day first (dd/mm/yyyy) can be read as
+month first, which stops the run with an error about duplicate months.
 
 If you have pixel counts, include them as `n_water`, `n_valid`, `n_invalid`
 and `n_aoi` columns. hydroSeason then works out the percentages itself:
@@ -74,6 +80,12 @@ result = run_hydroseason(
     aoi_name="Local AOI",
 )
 ```
+
+The map holds `1` for water, `0` for dry, `-1` for cells without data and `-2`
+for cells outside the area. True/false maps and unsigned whole numbers work as
+well, and in a map of decimal numbers an empty cell (NaN) counts as without
+data. Any other value, such as `255` for no data or a water fraction between 0
+and 1, stops the run with an error.
 
 ### 3. Fetch DEA WOfS for an AOI
 

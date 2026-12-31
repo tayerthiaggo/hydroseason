@@ -42,7 +42,34 @@ def rainfall_df():
 
 def test_safe_stem():
     assert safe_stem("Fitzroy / Station 1 (QLD)") == "fitzroy-station-1-qld"
-    assert safe_stem("!!!") == "catchment"
+
+
+def test_safe_stem_gives_every_area_name_usable_files():
+    names = ["CON", "console", "αβγ", "δεζ", "!!!", "x" * 300 + "1", "x" * 300 + "2"]
+    stems = [safe_stem(name) for name in names]
+
+    assert stems[:2] == ["con-area", "console"]  # Windows keeps "con" for itself
+    assert all(stem.startswith("catchment-") for stem in stems[2:5])
+    assert len(set(stems)) == len(stems)
+    assert max(map(len, stems)) == 80
+    assert [safe_stem(stem) for stem in stems] == stems
+
+
+def test_a_file_held_by_another_program_is_never_half_written(tmp_path, monkeypatch):
+    from hydroseason import _fsutil
+    from hydroseason._report_export import _write_text_atomic
+
+    def held(*args, **kwargs):
+        raise PermissionError("held")
+
+    target = tmp_path / "table.csv"
+    target.write_text("old", encoding="utf-8")
+    monkeypatch.setattr(_fsutil.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(_fsutil.os, "replace", held)
+    with pytest.raises(PermissionError):
+        _write_text_atomic(target, "new")
+    assert target.read_text(encoding="utf-8") == "old"
+    assert list(tmp_path.iterdir()) == [target]
 
 
 def test_monthly_export_preserves_every_source_month(seasonal_extent):
@@ -103,6 +130,11 @@ def test_monthly_export_aligns_optional_rainfall_by_month(seasonal_extent, rainf
     out = build_monthly_export(seasonal_extent, analysis=analysis, rainfall=rainfall_df)
     assert {"rainfall_mm", "rain_anomaly_mm"} <= set(out.columns)
     assert out["date"].is_unique
+
+    with pytest.raises(ValueError, match="duplicate months: .'2010-01'"):
+        build_monthly_export(
+            seasonal_extent, analysis=analysis, rainfall=pd.concat([rainfall_df, rainfall_df.iloc[:1]])
+        )
 
 
 def test_build_hydro_years_export(seasonal_extent):

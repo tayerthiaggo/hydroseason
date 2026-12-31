@@ -61,6 +61,10 @@ def _max_excluding_background_label(counts_block):
 _MINIMUM_CLUSTER_AREA_M2 = 3600.0
 _MINIMUM_CLUSTER_PIXEL_FLOOR = 2
 
+# Rows handled at once on an in-memory grid, so that the 8-byte temporaries
+# of the threshold test and the cluster count never cover the whole AOI.
+_STRIP_ROWS = 512
+
 
 def minimum_cluster_pixels(resolution: float) -> int:
     """Pixels needed to cover ``_MINIMUM_CLUSTER_AREA_M2`` at ``resolution``,
@@ -142,26 +146,25 @@ def assess_feasibility(annual, *, resolution: float) -> FeasibilityResult:
     # materializes by default, but a materialize=False caller (or a very
     # large AOI) is exactly the case dask-backed labelling exists for, and
     # forcing a compute here would materialize the array a second time.
-    wet = annual["count_wet"]
-    clear = annual["count_clear"]
+    wet = annual["count_wet"].transpose(..., "y", "x")
+    clear = annual["count_clear"].transpose(..., "y", "x")
     reduction_dims = [dim for dim in wet.dims if dim not in {"y", "x"}]
-    wet_sum = wet.sum(reduction_dims).data if reduction_dims else wet.data
-    clear_sum = clear.sum(reduction_dims).data if reduction_dims else clear.data
-    is_dask = hasattr(wet_sum, "compute")
+    is_dask = hasattr(wet.data, "compute")
 
-    # Algebraically equivalent to (wet_sum / clear_sum) >= FRACTION, but
-    # never forms a float64 frequency array -- eliminates ~16 bytes/pixel
-    # (float64 division result) on top of the two int64 sum arrays already
-    # required, which matters at Fitzroy-scale (90,000 km^2 @ 30m) AOIs.
-    # The `& (clear_sum > 0)` guard is load-bearing, not incidental: with
-    # zero clear observations, `wet_sum >= FRACTION * 0` is trivially true,
-    # so a never-observed pixel would otherwise count as water.
-    # Keep the screen explicitly inside the observed max/ever-wet extent.
-    # The frequency threshold implies this already when clear_sum > 0, but
-    # retaining the mask makes the denominator boundary auditable and guards
-    # against future threshold changes accidentally admitting dry pixels.
-    max_water = wet_sum > 0
-    core = max_water & (wet_sum >= FEASIBILITY_MIN_FREQUENCY_FRACTION * clear_sum) & (clear_sum > 0)
+    def recurrent_core(wet, clear):
+        wet_sum = wet.sum(reduction_dims).data if reduction_dims else wet.data
+        clear_sum = clear.sum(reduction_dims).data if reduction_dims else clear.data
+        # Algebraically equivalent to (wet_sum / clear_sum) >= FRACTION.
+        # The `& (clear_sum > 0)` guard is load-bearing, not incidental: with
+        # zero clear observations, `wet_sum >= FRACTION * 0` is trivially true,
+        # so a never-observed pixel would otherwise count as water.
+        # Keep the screen explicitly inside the observed max/ever-wet extent.
+        # The frequency threshold implies this already when clear_sum > 0, but
+        # retaining the mask makes the denominator boundary auditable and guards
+        # against future threshold changes accidentally admitting dry pixels.
+        max_water = wet_sum > 0
+        return max_water & (wet_sum >= FEASIBILITY_MIN_FREQUENCY_FRACTION * clear_sum) & (clear_sum > 0)
+
     required = minimum_cluster_pixels(resolution)
 
     # 4-way connectivity: diagonal touching is not contiguity.
@@ -170,6 +173,7 @@ def assess_feasibility(annual, *, resolution: float) -> FeasibilityResult:
         import dask.array as da
         from dask_image.ndmeasure import label as dask_label
 
+        core = recurrent_core(wet, clear)
         labelled, cluster_count = dask_label(core)
         # Reduce to a SCALAR inside the graph -- never compute the labelled
         # array itself, nor the full per-label counts vector. The labelled
@@ -204,14 +208,17 @@ def assess_feasibility(annual, *, resolution: float) -> FeasibilityResult:
     else:
         from scipy import ndimage
 
+        strips = [slice(row, row + _STRIP_ROWS) for row in range(0, max(wet.sizes["y"], 1), _STRIP_ROWS)]
+        core = np.concatenate(
+            [recurrent_core(wet.isel(y=rows), clear.isel(y=rows)) for rows in strips]
+        )
         core_pixel_count = int(core.sum())
         labelled, cluster_count = ndimage.label(core)
-        # Reduce to the maximum only -- np.bincount still forms the full
-        # per-label counts vector (it is cheap on the eager NumPy path
-        # already holding the labelled array), but nothing beyond a Python
-        # int escapes this branch.
-        counts_np = np.bincount(labelled.ravel())
-        largest_from_counts = int(counts_np[1:].max()) if counts_np.size > 1 else 0
+        # np.bincount casts its input to int64, hence the strips here too.
+        counts_np = np.zeros(cluster_count + 1, dtype=np.int64)
+        for rows in strips:
+            counts_np += np.bincount(labelled[rows].ravel(), minlength=counts_np.size)
+        largest_from_counts = int(counts_np[1:].max()) if cluster_count else 0
 
     if core_pixel_count == 0:
         return FeasibilityResult(

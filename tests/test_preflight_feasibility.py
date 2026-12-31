@@ -149,6 +149,35 @@ def test_zero_clear_observations_never_count_as_water():
     assert result.feasible is False
 
 
+def test_large_grid_screen_is_exact_and_stays_small_in_memory():
+    """Nodata, zeros and the largest counts keep their meaning, and the screen
+    needs far less than the counts themselves on top of them."""
+    import tracemalloc
+
+    from scipy import ndimage
+
+    rng = np.random.default_rng(0)
+    shape = (4000, 500)
+    clear = rng.choice(np.array([-999, 0, 1, 9, 10, 11, 32767], dtype=np.int16), shape)
+    wet = rng.choice(np.array([-999, 0, 1, 2, 3276, 3277, 32767], dtype=np.int16), shape)
+    wet[400:1200, 10:12] = clear[400:1200, 10:12] = 32767  # one body over many rows
+    expected = (wet > 0) & (clear > 0) & (10 * wet.astype(np.int64) >= clear)
+    labelled, clusters = ndimage.label(expected)
+    statistics = xr.Dataset({"count_wet": (("y", "x"), wet), "count_clear": (("y", "x"), clear)})
+
+    tracemalloc.start()
+    try:
+        result = assess_feasibility(statistics, resolution=30.0)
+        extra_bytes_per_pixel = tracemalloc.get_traced_memory()[1] / wet.size
+    finally:
+        tracemalloc.stop()
+
+    assert result.core_pixel_count == expected.sum()
+    assert result.cluster_count == clusters
+    assert result.largest_cluster_pixels == np.bincount(labelled.ravel())[1:].max() >= 1600
+    assert extra_bytes_per_pixel < 9
+
+
 def test_diagonal_pixels_are_not_one_cluster():
     """Connectivity is 4-way: diagonal touching is not contiguity."""
     wet = np.zeros((10, 10), dtype=np.int16)

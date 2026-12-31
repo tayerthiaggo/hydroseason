@@ -94,7 +94,10 @@ def canonical_extent_payload(
 
     if month_starts.has_duplicates:
         dups = sorted(month_starts[month_starts.duplicated(keep=False)].strftime("%Y-%m").unique())
-        raise ValueError(f"extent contains duplicate month timestamps: {dups}.")
+        raise ValueError(
+            f"extent contains duplicate month timestamps: {dups}. "
+            "If the dates are written day first, write them as yyyy-mm-dd."
+        )
 
     # Map/rename value_col to extent_pct if different
     if value_col != "extent_pct" and value_col in frame.columns:

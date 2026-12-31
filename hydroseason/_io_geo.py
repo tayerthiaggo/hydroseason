@@ -416,10 +416,10 @@ def _load_wofs_items(
     The per-month selection and majority vote below are agnostic to how many
     slices land in a month, so the only thing ``groupby`` changes is the slice
     granularity feeding the vote (and thus, at same-day overlap boundaries,
-    the vote's outcome). Solar-time adjustment can nudge a near-midnight scene
-    across a UTC date boundary; such a scene still selects into whichever month
-    its solar-day timestamp falls in, and any month loaded that is outside the
-    requested year_groups is simply not selected.
+    the vote's outcome). An overpass that crosses midnight UTC is one solar-day
+    slice under its first scene's timestamp, so at a month end both of its
+    scenes count once, in the earlier month; a month left without any slice is
+    a month without a picture, as if the search had found nothing for it.
 
     ``historical_water_mask``, when given, is applied by the single
     :func:`_clip_to_aoi` call below (after monthly compositing and AOI
@@ -490,7 +490,9 @@ def _load_wofs_items(
             try:
                 indices = np.flatnonzero(loaded_months == month.to_period("M"))
                 if not len(indices):
-                    raise ValueError(f"loaded STAC batch has no observations for {month:%Y-%m}")
+                    # Its only scenes joined an overpass that began before
+                    # midnight UTC, in the month before; they count there.
+                    continue
                 observations = classified.isel(time=indices)
                 mask = _combine_observations(observations, majority)
                 if dual_composite:
@@ -637,6 +639,8 @@ def load_wofs_from_stac(
     try:
         items, aoi_gdf = _query_wofs_items(stac_url, collection, aoi, start_date, end_date)
     except Exception as exc:
+        if "No STAC items found" in str(exc):
+            raise  # an answer, not a failure: the yearly loop records a year without pictures
         raise AOIRasterizationError("STAC AOI query failed; refusing to load an unclipped raster.") from exc
 
     load_kwargs = {
@@ -950,6 +954,8 @@ def iter_wofs_tiles_from_stac(
     try:
         items, aoi_gdf = _query_wofs_items(stac_url, collection, aoi, start_date, end_date)
     except Exception as exc:
+        if "No STAC items found" in str(exc):
+            raise  # an answer, not a failure: the yearly loop records a year without pictures
         raise AOIRasterizationError("STAC AOI query failed; refusing to load an unclipped raster.") from exc
 
     target = aoi_gdf.to_crs(_crs_value(crs)) if crs is not None else aoi_gdf
