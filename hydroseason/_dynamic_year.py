@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from ._boundary import (
+    BoundarySelection,
     RobustBoundaryConfig,
     month_of_year_invalid_climatology,
     peak_quality_verdict,
@@ -511,7 +512,10 @@ def detect_dynamic_hydrological_years(extent, *, config: DynamicHydroYearConfig,
     )
     opportunities = _find_robust_trough_opportunities(frame, config)
     base_opportunities = opportunities.copy()
-    result = _assemble_dynamic_years(frame, opportunities, config, pattern)
+    # Most retries leave most boundaries where they were: the peak and timing
+    # evidence of a pair of boundaries is worked out once.
+    evidence: _CycleEvidence = {}
+    result = _assemble_dynamic_years(frame, opportunities, config, pattern, evidence)
 
     # Iterate only over short, interior cycles.  A missing/poor boundary is
     # not enough evidence to invent one across a data gap; the base boundary
@@ -570,6 +574,7 @@ def detect_dynamic_hydrological_years(extent, *, config: DynamicHydroYearConfig,
             opportunities,
             config,
             pattern,
+            evidence,
             min_usable_months_by_year={
                 year: config.adaptive_min_usable_months_per_cycle
                 for year in effective_relaxed_years
@@ -595,6 +600,7 @@ def detect_dynamic_hydrological_years(extent, *, config: DynamicHydroYearConfig,
                 opportunities,
                 config,
                 pattern,
+                evidence,
                 min_usable_months_by_year={
                     year: config.adaptive_min_usable_months_per_cycle
                     for year in successful_relaxed_years
@@ -614,6 +620,7 @@ def detect_dynamic_hydrological_years(extent, *, config: DynamicHydroYearConfig,
         result,
         config,
         pattern,
+        evidence,
     )
     result = _reconcile_trough_labels(result, config.timing_identifiability_thresholds)
     return _report_dry_runs(frame, result, config)
@@ -772,12 +779,19 @@ def _reconcile_trough_labels(
     return out
 
 
+# Peak and timing evidence by (previous trough, trough), for one frame and one config.
+_CycleEvidence = dict[
+    tuple[pd.Timestamp, pd.Timestamp], tuple[BoundarySelection, WindowTimingEvidence | None]
+]
+
+
 def _assemble_dynamic_cycle(
     frame: pd.DataFrame,
     previous: pd.Series,
     opportunity: pd.Series,
     config: DynamicHydroYearConfig,
     pattern: SeasonalPatternResult | None,
+    evidence: _CycleEvidence,
     *,
     min_usable_months: int,
     used_record_start: bool,
@@ -804,14 +818,27 @@ def _assemble_dynamic_cycle(
         return row
 
     previous_trough = pd.Timestamp(previous["trough_month"])
-    peak_selection = select_cycle_peak(
-        cycle,
-        start=previous_trough,
-        end=end,
-        noise_pp=noise_pp,
-        amplitude_pp=amplitude_pp,
-    )
-    if peak_selection.selected_month is None:
+    if (previous_trough, end) not in evidence:
+        peak_selection = select_cycle_peak(
+            cycle,
+            start=previous_trough,
+            end=end,
+            noise_pp=noise_pp,
+            amplitude_pp=amplitude_pp,
+        )
+        evidence[previous_trough, end] = peak_selection, (
+            None
+            if peak_selection.selected_month is None
+            else _cycle_timing_evidence(
+                cycle,
+                usable,
+                config=config,
+                noise_pp=noise_pp,
+                pixel_support_status=pixel_support_status,
+            )
+        )
+    peak_selection, timing = evidence[previous_trough, end]
+    if timing is None:
         row.update(
             status="partial",
             status_reason="insufficient_cycle_coverage",
@@ -860,13 +887,6 @@ def _assemble_dynamic_cycle(
         floor_pct=config.max_invalid_pct,
     )
     peak_anomalous = peak_quality == "anomalous"
-    timing = _cycle_timing_evidence(
-        cycle,
-        usable,
-        config=config,
-        noise_pp=noise_pp,
-        pixel_support_status=pixel_support_status,
-    )
     timing_status = _aggregate_timing_status(timing.peak_status, timing.trough_status)
     boundary_status = (
         "provisional"
@@ -956,6 +976,7 @@ def _assemble_dynamic_years(
     opportunities: pd.DataFrame,
     config: DynamicHydroYearConfig,
     pattern: SeasonalPatternResult | None,
+    evidence: _CycleEvidence,
     *,
     min_usable_months_by_year: dict[int, int] | None = None,
 ) -> pd.DataFrame:
@@ -990,6 +1011,7 @@ def _assemble_dynamic_years(
             opportunity,
             config,
             pattern,
+            evidence,
             min_usable_months=(min_usable_months_by_year or {}).get(
                 int(opportunity["hy_year"]), config.min_usable_months_per_cycle
             ),
@@ -1228,6 +1250,7 @@ def _apply_trough_refinement(
     pass1_rows: pd.DataFrame,
     config: DynamicHydroYearConfig,
     pattern: SeasonalPatternResult | None,
+    evidence: _CycleEvidence,
 ) -> pd.DataFrame:
     """Apply each shared boundary only after atomic two-cycle recomputation."""
     policy = TROUGH_REFINEMENT_POLICY
@@ -1308,6 +1331,7 @@ def _apply_trough_refinement(
             changed_opportunity,
             config,
             pattern,
+            evidence,
             min_usable_months=current_minimum,
             used_record_start=used_record_start,
             amplitude_pp=amplitude_pp,
@@ -1321,6 +1345,7 @@ def _apply_trough_refinement(
             working_opportunities.iloc[position + 1],
             config,
             pattern,
+            evidence,
             min_usable_months=following_minimum,
             used_record_start=False,
             amplitude_pp=amplitude_pp,
