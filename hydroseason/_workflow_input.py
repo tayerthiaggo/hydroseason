@@ -125,8 +125,11 @@ def _summarise_mask(mask, *, start_date: str | None, end_date: str | None) -> pd
     if chunk["time"] > 12 and math.prod(chunk.values()) * mask.dtype.itemsize > 32 * 2**20:
         mask = mask.chunk(time=12)
     mask = complete_monthly_axis(mask, str(start.date()), str(end.date()))
-    # As many months at once as one chunk of the source holds: fewer would unpack every chunk again for each block.
-    return monthly_water_extent(mask, time_block=max(mask.chunksizes.get("time", (1,))))
+    # Whole chunks of the source at once: part of one would unpack it again for each block. Chunks shorter than a
+    # year are taken together up to a year or 32 MB of maps, because each block costs a dask run of its own.
+    chunk_months = max(mask.chunksizes.get("time", (1,)))
+    year_or_32_mb = min(12, 32 * 2**20 // max(mask.isel(time=0).nbytes, 1))
+    return monthly_water_extent(mask, time_block=chunk_months * max(year_or_32_mb // chunk_months, 1))
 
 
 def resolve_water_input(

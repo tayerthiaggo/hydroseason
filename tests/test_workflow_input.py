@@ -353,6 +353,21 @@ def test_a_large_chunk_is_counted_twelve_months_at_a_time(monkeypatch):
     assert blocks == [12]
 
 
+@pytest.mark.parametrize("chunk, side, block", [(1, 10, 12), (5, 10, 10), (1, 2000, 8), (1, 6000, 1)])
+def test_short_time_chunks_are_counted_together_up_to_a_year_or_32_mb(monkeypatch, chunk, side, block):
+    xr = pytest.importorskip("xarray")
+    da = pytest.importorskip("dask.array")
+
+    from hydroseason import _workflow_input
+
+    codes = da.zeros((24, side, side), chunks=(chunk, side, side), dtype="int8")
+    mask = xr.DataArray(codes, dims=("time", "y", "x"), coords={"time": pd.date_range("2020-01-01", periods=24, freq="MS")})
+    blocks = []
+    monkeypatch.setattr(_workflow_input, "monthly_water_extent", lambda m, time_block: blocks.append(time_block))
+    resolve_water_input(mask)
+    assert blocks == [block]
+
+
 def test_mask_rejects_duplicate_month_timestamps():
     duplicate = _mask_array().assign_coords(
         time=["2020-01-01", "2020-01-20", "2020-03-01"]
