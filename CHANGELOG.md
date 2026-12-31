@@ -15,7 +15,10 @@ classes and percentages change only for the inputs named under Fixed.
   seven times faster when the file keeps a year of months in one chunk: each chunk is now
   unpacked once for the counts and not once per month. Results are unchanged. A
   file with chunks above 32 MB, such as a NetCDF saved as one block, is counted
-  twelve months at a time, so it needs no more memory than in 0.3.0.
+  twelve months at a time, so it needs no more memory than in 0.3.0. A file with
+  one month per chunk is counted up to twelve months at a time.
+- The analysis and its report are made several times faster: a record of 39
+  years takes one to three seconds instead of about ten. Results are unchanged.
 - Reports for some names get other file names. A name without any letter a to z
   or digit was always written as `catchment`, so a second such area was refused
   in the same folder; it now gets `catchment-` and a short code. A name above 80
