@@ -8,8 +8,11 @@ signals. Internal condition-model and detector diagnostics are deliberately
 not repeated in every row of the default CSVs.
 
 The complete diagnostic frames are available in Python as
-`result.analysis.monthly` and `result.analysis.hydro_years` (see the
-diagnostic sections below).
+`result.analysis.hydro_years` and, when years were dated,
+`result.analysis.state.monthly_phase` and
+`result.analysis.state.monthly_condition` (see the diagnostic sections below).
+`result.analysis.monthly` is always empty; the monthly table is the
+`<stem>_monthly.csv` file.
 
 For monthly WOfS acquired through the default high-level workflow, the fixed
 scientific footprint is `(DEA Multi-Year count_wet > 0) AND user AOI`.
@@ -249,3 +252,8 @@ The `name` argument is optional. Use it for a catchment name, station name, or
 any label that identifies a custom AOI. It does not have to be a whole
 catchment. If it is omitted or blank, reports and metadata use
 `HydroSeason results`, and files use the safe stem `hydroseason-results`.
+
+File names keep only the letters a to z and digits of the name. A name without
+any of them becomes `catchment-` and a short code, a name above 80 characters is
+cut and ends in such a code, and a name that Windows keeps for itself, such as
+CON, gets `-area` at the end.

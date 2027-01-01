@@ -101,7 +101,12 @@ _EXTENT_COLUMNS = (
 def _aoi_digest(aoi) -> str:
     if isinstance(aoi, (str, os.PathLike)):
         path = Path(aoi)
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        payload = path.read_bytes()
+        projection = path.with_suffix(".prj")
+        if path.suffix.lower() == ".shp" and projection.exists():
+            # A .shp holds bare numbers; the .prj says which place they mean.
+            payload += projection.read_bytes()
+        return hashlib.sha256(payload).hexdigest()
     if hasattr(aoi, "to_json"):
         payload = f"{getattr(aoi, 'crs', None)}\n{aoi.to_json()}".encode("utf-8")
         return hashlib.sha256(payload).hexdigest()
@@ -353,6 +358,11 @@ def _missing_year_extent(
         },
         index=index,
     )
+
+
+def _stored_empty_year_stands(cached: pd.DataFrame | None, exc: Exception) -> bool:
+    """Whether a stored year without observations is kept, as the catalogue cannot be asked now."""
+    return cached is not None and "STAC AOI query failed" in str(exc)
 
 
 def _aggregate_extent_parts(parts, index):
@@ -714,6 +724,8 @@ def load_wofs_monthly_extent(
     this overlaps independent DEA/STAC reads without multiplying dask's
     decode worker count. Cached acquisition remains serial by default. Pass
     ``1`` to force serial execution or a profiled positive integer to tune it.
+    Without a ``cache_dir``, a year that fails in this overlap stops the years
+    not yet started and raises ``RuntimeError`` with the year; nothing is kept.
 
     ``auto_tiling=True`` (the default) degrades a requested tiled load to the
     plain untiled path when the AOI's bounding box provably fits inside one
@@ -1107,12 +1119,30 @@ def load_wofs_monthly_extent(
     # resumable writes, but overlap uncached untiled reads.
     uncached_workers = 2 if year_workers is None else year_workers
     if cache_root is None and tile_pixels is None and uncached_workers > 1 and len(year_windows) > 1:
+        import threading
         from concurrent.futures import ThreadPoolExecutor, as_completed
+
+        # A flag and not cancel_futures: the thread whose year failed would
+        # take the next one before the main thread could cancel it.
+        stop = threading.Event()
+
+        def _load_year_unless_stopped(year_start, year_end):
+            if stop.is_set():
+                return None
+            try:
+                return _load_uncached_year(year_start, year_end)
+            except Exception as exc:
+                stop.set()
+                raise RuntimeError(
+                    f"loading {year_start:%Y} failed ({type(exc).__name__}: {exc}). "
+                    "The other years were stopped and nothing was kept; pass a cache_dir "
+                    "to keep finished years, so that a new run loads only the missing ones."
+                ) from exc
 
         completed: dict[pd.Timestamp, pd.DataFrame] = {}
         with ThreadPoolExecutor(max_workers=min(uncached_workers, len(year_windows))) as pool:
             futures = {
-                pool.submit(_load_uncached_year, year_start, year_end): (year_start, year_end)
+                pool.submit(_load_year_unless_stopped, year_start, year_end): (year_start, year_end)
                 for year_start, year_end in year_windows
             }
             if progress:
@@ -1134,6 +1164,7 @@ def load_wofs_monthly_extent(
                     if progress_bar is not None:
                         progress_bar.update(1)
             finally:
+                stop.set()  # also on Ctrl-C, so that leaving the pool does not load the rest
                 if progress_bar is not None:
                     progress_bar.close()
         parts.extend(completed[year_start] for year_start, _ in year_windows)
@@ -1160,7 +1191,7 @@ def load_wofs_monthly_extent(
             year_end.to_period("M").to_timestamp(),
             freq="MS",
         )
-        cache_path = None
+        cache_path = cached = None
         if cache_root is not None:
             cache_path = _cache_path(
                 cache_root,
@@ -1179,7 +1210,9 @@ def load_wofs_monthly_extent(
             cached = None if force or not cache_path.exists() else _read_cached_extent(cache_path)
             if cached is not None and not cached.index.equals(expected_index):
                 cached = None
-            if cached is not None:
+            # A stored year without any observation is asked again: the
+            # catalogue may have answered "no scenes" by mistake.
+            if cached is not None and cached["n_valid"].any():
                 parts.append(cached)
                 continue
 
@@ -1222,6 +1255,11 @@ def load_wofs_monthly_extent(
                 first_tile = next(tiles)
             except StopIteration:
                 first_tile = None
+            except RuntimeError as exc:
+                if not _stored_empty_year_stands(cached, exc):
+                    raise
+                parts.append(cached)
+                continue
             except ValueError as exc:
                 if "No STAC items found" not in str(exc):
                     raise
@@ -1277,7 +1315,13 @@ def load_wofs_monthly_extent(
             parts.append(extent)
             continue
 
-        extent = _load_uncached_year(year_start, year_end)
+        try:
+            extent = _load_uncached_year(year_start, year_end)
+        except RuntimeError as exc:
+            if not _stored_empty_year_stands(cached, exc):
+                raise
+            parts.append(cached)
+            continue
         if cache_path is not None:
             _write_extent_atomic(extent, cache_path)
         parts.append(extent)

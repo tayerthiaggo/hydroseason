@@ -423,7 +423,6 @@ PHASE_LABELS = {
 
 def _phase_shapes(
     monthly: pd.DataFrame,
-    dates: list[pd.Timestamp],
     analysis: CatchmentAnalysis,
 ) -> list[dict[str, Any]]:
     active = _active_phases(monthly, analysis)
@@ -887,7 +886,7 @@ def timeline_figure(monthly: pd.DataFrame, analysis: CatchmentAnalysis) -> dict[
     layout = _base_layout(rangeslider=False)
     hydro_shapes, hydro_annotations = _hydro_year_context(analysis)
     layout["shapes"] = (
-        _phase_shapes(monthly, raw_dates, analysis)
+        _phase_shapes(monthly, analysis)
         + hydro_shapes
         + _timing_interval_shapes(analysis)
         + event_shapes

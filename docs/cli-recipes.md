@@ -212,7 +212,7 @@ manifest reads
 ```json
 {
   "schema": "hydroseason-run-manifest-v1",
-  "hydroseason_version": "0.3.0",
+  "hydroseason_version": "0.3.1",
   "python": "3.12.13",
   "method": {
     "policy_id": "hydroseason-v0.3.0",

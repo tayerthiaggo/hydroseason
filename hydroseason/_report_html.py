@@ -145,15 +145,15 @@ def _fmt_timing_extremum(
     return "Unresolved"
 
 
-def _interval_match(date: pd.Timestamp | None, rows: list[dict[str, Any]]) -> bool:
-    if date is None:
-        return False
-    for row in rows:
-        start = _safe_date(row.get("start") or row.get("start_date"))
-        end = _safe_date(row.get("end") or row.get("end_date"))
-        if start is not None and end is not None and start <= date <= end:
-            return True
-    return False
+def _intervals(rows: list[dict[str, Any]]) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
+    """Start and end of every row, parsed once; a missing one is NaT, which no month falls into."""
+    starts = pd.to_datetime([row.get("start") or row.get("start_date") for row in rows], errors="coerce")
+    ends = pd.to_datetime([row.get("end") or row.get("end_date") for row in rows], errors="coerce")
+    return list(zip(starts, ends))
+
+
+def _in_any(date: pd.Timestamp, intervals: list[tuple[pd.Timestamp, pd.Timestamp]]) -> bool:
+    return any(start <= date <= end for start, end in intervals)
 
 
 def _browser_rows(
@@ -164,11 +164,11 @@ def _browser_rows(
     quality_threshold: float = 20.0,
 ) -> list[dict[str, Any]]:
     rows = _records(monthly, max_rows=10000)
-    event_rows = _records(events, max_rows=10000)
-    low_rows = _records(low_spells, max_rows=10000)
-    for row in rows:
-        date = _safe_date(row.get("date"))
-        if date is not None:
+    dates = pd.to_datetime([row.get("date") for row in rows], errors="coerce")
+    event_intervals = _intervals(_records(events, max_rows=10000))
+    low_intervals = _intervals(_records(low_spells, max_rows=10000))
+    for row, date in zip(rows, dates):
+        if not pd.isna(date):
             row.setdefault("year", int(date.year))
             row.setdefault("display_date", date.strftime("%b %Y"))
         invalid = row.get("invalid_pct")
@@ -186,8 +186,8 @@ def _browser_rows(
         else:
             row["quality_filter"] = "flagged"
             row["quality_label"] = "Flagged"
-        row["wet_event"] = "Yes" if _interval_match(date, event_rows) else "No"
-        row["low_extent_spell"] = "Yes" if _interval_match(date, low_rows) else "No"
+        row["wet_event"] = "Yes" if _in_any(date, event_intervals) else "No"
+        row["low_extent_spell"] = "Yes" if _in_any(date, low_intervals) else "No"
     return rows
 
 

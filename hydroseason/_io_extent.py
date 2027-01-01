@@ -18,10 +18,11 @@ def load_extent_csv(
     """Read a monthly extent CSV into date-indexed form for detection.
 
     This loader only parses dates and coerces the value column; it does not
-    gapfill missing months or quality-screen invalid coverage. The CSV is
-    valid input for ``detect_hydrological_years`` only if the upstream
-    extent series already went through mask completion and quality
-    screening (see "Data quality before you trust it" in the Usage Guide).
+    gapfill missing months or quality-screen invalid coverage (see "Data
+    quality before you trust it" in the Usage Guide). Without an
+    ``invalid_pct`` column, ``analyze_catchment`` treats the coverage as
+    unknown, while ``run_hydroseason`` takes the series as already screened;
+    set ``extent["invalid_pct"] = 0.0`` to get the same result from both.
     """
     frame = pd.read_csv(path)
     missing = {date_col, value_col}.difference(frame.columns)
@@ -50,6 +51,8 @@ def complete_monthly_axis(
     """
     if "time" not in masks.dims:
         raise ValueError("complete_monthly_axis expects a DataArray with a 'time' dimension.")
+    if masks.dtype.kind in "bu":  # no room for -1 and -2: the next signed type holds every value as it is
+        masks = masks.astype(np.promote_types(masks.dtype, np.int8))
     source = pd.DatetimeIndex(np.asarray(masks.time.values)).to_period("M").to_timestamp()
     if source.has_duplicates:
         duplicates = sorted({date.strftime("%Y-%m") for date in source[source.duplicated()]})

@@ -170,7 +170,7 @@ def _prepare_mask(mask, *, start_date: str, end_date: str):
         time=slice(months[0], months[-1])
     )
     mask = complete_monthly_axis(mask, start_date, end_date)
-    valid_codes = mask.astype("int16").isin(np.array([-2, -1, 0, 1], dtype=np.int16)).all()
+    valid_codes = mask.isin([-2, -1, 0, 1]).all()
     scalar = valid_codes.compute() if hasattr(valid_codes.data, "compute") else valid_codes
     if not bool(scalar.item()):
         raise ValueError("Canonical water mask contains values outside -2, -1, 0, and 1.")

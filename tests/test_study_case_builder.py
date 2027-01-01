@@ -16,8 +16,13 @@ CASE_DATA = REPO_ROOT / "case_studies" / "data" / "extent"
 RAINFALL_DATA = REPO_ROOT / "case_studies" / "data" / "rainfall"
 
 
-def test_main_study_uses_committed_30m_inputs_and_respects_routes(tmp_path: Path):
-    summary = build_main_study(CASE_DATA, tmp_path)
+def test_main_study_uses_committed_30m_inputs_and_respects_routes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    # From an empty folder, so the builder cannot lean on an ignored output tree of the repo.
+    monkeypatch.chdir(tmp_path)
+    summary = build_main_study(CASE_DATA, tmp_path / "generated")
+    assert len(summary) == 5
     assert summary["key"].tolist() == sorted(CATCHMENT_NAMES.keys())
     assert summary["series_used"].eq("extent_pct").all()
 
@@ -28,17 +33,11 @@ def test_main_study_uses_committed_30m_inputs_and_respects_routes(tmp_path: Path
     assert dry["n_hydro_years"].eq(0).all()
 
     for key in dry.index:
-        years_csv = tmp_path / key / f"{key}_hydro_years.csv"
+        years_csv = tmp_path / "generated" / key / f"{key}_hydro_years.csv"
         if not years_csv.exists():
-            years_csv = tmp_path / key / f"{key.replace('_', '-')}_hydro_years.csv"
+            years_csv = tmp_path / "generated" / key / f"{key.replace('_', '-')}_hydro_years.csv"
         years = pd.read_csv(years_csv)
         assert years.empty
-
-
-def test_builder_never_reads_ignored_output_tree(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    monkeypatch.chdir(tmp_path)
-    summary = build_main_study(CASE_DATA, tmp_path / "generated")
-    assert len(summary) == 5
 
 
 def test_main_builder_refuses_protected_scientific_baseline():

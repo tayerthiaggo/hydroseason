@@ -548,6 +548,26 @@ def test_load_aoi_validates_geometry_and_reprojects():
     assert loaded.crs.to_epsg() == 3857
 
 
+@pytest.mark.parametrize("tile_pixels", [None, 256])
+def test_year_without_scenes_does_not_stop_the_real_loaders(monkeypatch, tile_pixels):
+    """The empty answer must reach the yearly loop as such, not as a failed query."""
+    from unittest.mock import Mock
+    pystac_client = pytest.importorskip("pystac_client")
+    pytest.importorskip("odc.stac")
+    from hydroseason.io import load_wofs_monthly_extent
+
+    client = Mock(search=Mock(return_value=Mock(items=Mock(return_value=[]))))
+    monkeypatch.setattr(pystac_client.Client, "open", lambda _url: client)
+
+    extent = load_wofs_monthly_extent(
+        "https://example.invalid/stac", "ga_ls_wo_3", _aoi(), "1984-01-01", "1984-12-31",
+        resolution=30, tile_pixels=tile_pixels, auto_tiling=False, use_historical_water_mask=False,
+    )
+
+    assert len(extent) == 12
+    assert (extent["n_valid"] == 0).all()
+
+
 def test_query_wofs_items_uses_polygon_intersects(monkeypatch):
     from unittest.mock import Mock
     pystac_client = pytest.importorskip("pystac_client")
@@ -1232,6 +1252,59 @@ def test_stac_loader_omits_resolution_when_none(monkeypatch):
     call_kwargs = mock_stac_load.call_args[1]
     assert "resolution" not in call_kwargs
     assert "resampling" not in call_kwargs
+
+
+def test_overpass_across_midnight_at_month_end_counts_once_in_its_first_month(tmp_path):
+    """odc-stac joins one overpass into one slice under its first scene's time,
+    so a month whose only scene is the second half has no slice of its own."""
+    pytest.importorskip("odc.stac")
+    pytest.importorskip("dask")
+    pystac = pytest.importorskip("pystac")
+    gpd = pytest.importorskip("geopandas")
+    import datetime as dt
+
+    import rasterio
+    from rasterio.transform import from_origin
+    from shapely.geometry import box, mapping
+
+    from hydroseason._io_geo import _load_wofs_items
+
+    def scene(name, second, north, value):
+        path = tmp_path / f"{name}.tif"
+        transform = from_origin(1_800_000, north, 1000, 1000)
+        with rasterio.open(
+            path, "w", driver="GTiff", width=20, height=10, count=1, dtype="uint8",
+            nodata=1, crs="EPSG:3577", transform=transform,
+        ) as dst:
+            dst.write(np.full((1, 10, 20), value, dtype="uint8"))
+        footprint = gpd.GeoSeries([box(1_800_000, north - 10_000, 1_820_000, north)], crs=3577)
+        footprint = footprint.to_crs(4326).iloc[0]
+        item = pystac.Item(
+            id=name, geometry=mapping(footprint), bbox=list(footprint.bounds),
+            datetime=dt.datetime(2000, 1, 31, 23, 59, 50, tzinfo=dt.timezone.utc)
+            + dt.timedelta(seconds=second),
+            properties={
+                "proj:epsg": 3577, "proj:shape": [10, 20], "proj:transform": list(transform)[:6],
+            },
+        )
+        item.add_asset("water", pystac.Asset(
+            href=path.as_posix(), media_type=pystac.MediaType.COG,
+            extra_fields={"raster:bands": [{"data_type": "uint8", "nodata": 1}]},
+        ))
+        return pystac.Item.from_dict(item.to_dict())
+
+    aoi = gpd.GeoDataFrame(geometry=[box(1_800_001, -2_719_999, 1_819_999, -2_700_001)], crs=3577)
+    items = [scene("january", 0, -2_700_000, 0), scene("february", 24, -2_710_000, 128)]
+
+    result = _load_wofs_items(
+        items, aoi, "2000-01-01", "2000-02-29", resolution=1000, resampling="mode",
+    ).compute()
+
+    assert list(result.time.dt.month.values) == [1, 2]
+    january, february = result.values
+    assert (january == 0).sum() == 200  # the dry northern scene
+    assert (january == 1).sum() == 200  # the wet southern scene, dated in February
+    assert (february == -1).sum() == 400  # no picture, as for a month without any scene
 
 
 def test_stac_loader_batches_months_into_annual_loads(monkeypatch):

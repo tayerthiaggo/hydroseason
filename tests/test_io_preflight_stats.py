@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -527,6 +529,29 @@ def test_cache_rejects_changed_item_identity(monkeypatch, tmp_path):
     assert changed_load.call_count == 1
     assert refreshed.count_wet.sel(year=2005).item() == 9
     assert refreshed.attrs["provenance"]["item_ids_by_year"] == {"2005": ["tile-b-2005"]}
+
+
+def test_cache_is_kept_when_windows_holds_its_folder_for_a_moment(monkeypatch, tmp_path):
+    import hydroseason._io_preflight_stats as mod
+
+    items = [_FakeItem("tile-a-2005", "2005-12-31T00:00:00Z")]
+    monkeypatch.setattr(mod, "_search_complete_year_items", lambda **_kwargs: list(items))
+    monkeypatch.setattr(mod, "fetch_dea_stats_wet_aoi", lambda *_a, **_k: _aoi())
+    monkeypatch.setattr("odc.stac.load", Mock(return_value=_annual_dataset(5)))
+    rename, refused = os.rename, []
+
+    def held_once(source, target):
+        if ".incomplete-" in Path(source).name and not refused:
+            refused.append(source)
+            raise PermissionError("held by a virus scanner")
+        return rename(source, target)
+
+    monkeypatch.setattr(os, "rename", held_once)
+    mod.open_annual_wo_statistics(_aoi(), "2005-01-01", "2005-12-31", cache_dir=tmp_path)
+
+    assert refused
+    kept = list((tmp_path / "preflight-annual-statistics").iterdir())
+    assert [(folder / "manifest.json").is_file() for folder in kept] == [True]
 
 
 def test_cache_verification_rejects_tampered_item_identity(monkeypatch, tmp_path):

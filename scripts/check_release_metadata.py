@@ -162,15 +162,23 @@ def validate_release_metadata(
         ):
             errors.append("CITATION.cff date-released differs from CHANGELOG release date")
 
-        # Method policy manifest and validation receipt checks
-        policy_manifest = root / "docs" / f"method-policy-v{version}.json"
+        # Method policy manifest and validation receipt checks. The policy is the one the
+        # code carries: a release that leaves the method alone keeps an earlier one.
+        policy_file = root / "hydroseason" / "_method_policy.py"
+        policy_match = policy_file.is_file() and re.search(
+            r'policy_id="hydroseason-v([^"]+)"', policy_file.read_text(encoding="utf-8")
+        )
+        if not policy_match:
+            return [*errors, "hydroseason/_method_policy.py names no method policy"]
+        policy = policy_match.group(1)
+        policy_manifest = root / "docs" / f"method-policy-v{policy}.json"
         if not policy_manifest.is_file():
-            errors.append(f"Method policy manifest docs/method-policy-v{version}.json does not exist")
+            errors.append(f"Method policy manifest docs/method-policy-v{policy}.json does not exist")
 
-        validation_receipt = root / "docs" / f"method-policy-v{version}-validation.json"
+        validation_receipt = root / "docs" / f"method-policy-v{policy}-validation.json"
         if not validation_receipt.is_file():
             errors.append(
-                f"Method validation receipt docs/method-policy-v{version}-validation.json does not exist"
+                f"Method validation receipt docs/method-policy-v{policy}-validation.json does not exist"
             )
         else:
             try:
@@ -184,7 +192,7 @@ def validate_release_metadata(
                     f"Method validation receipt release_decision must be 'pass', got '{receipt.get('release_decision')}'"
                 )
 
-            expected_policy_id = f"hydroseason-v{version}"
+            expected_policy_id = f"hydroseason-v{policy}"
             policy_id = receipt.get("method_policy_id")
             if policy_id != expected_policy_id:
                 errors.append(

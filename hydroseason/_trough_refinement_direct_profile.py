@@ -34,6 +34,7 @@ from ._trough_refinement import (
     _median_absolute_deviation,
     _pulse_dates,
     _support_weights,
+    _valley_curves,
 )
 
 # Grid points per noise scale when profiling the low-state reference level.
@@ -68,25 +69,6 @@ class _DirectProfileFit:
     reference_level: float
     fitted: np.ndarray
     loss: float
-
-
-def fit_with_reference_level(
-    values: np.ndarray,
-    weights: np.ndarray,
-    branch: np.ndarray,
-    start: int,
-    end: int,
-    *,
-    level: float,
-    scale: float,
-    huber_k: float,
-) -> _DirectProfileFit:
-    """Clamp the low-state block to ``level`` exactly; ``branch`` holds the isotonic branches."""
-    fitted = np.where(np.isfinite(branch), np.maximum(branch, level), level)
-    loss = _convex_loss(values, fitted, weights, scale=scale, huber_k=huber_k)
-    return _DirectProfileFit(
-        start_position=start, end_position=end, reference_level=level, fitted=fitted, loss=loss,
-    )
 
 
 def equivalence_margin(level: float, *, delta_rel: float, margin_floor: float) -> float:
@@ -127,24 +109,13 @@ def final_departure_index(
     whole fitted curve: that is about the low state's contiguity, which
     quality has no bearing on.
     """
-    n = fitted.size
-    ceiling = level + margin + tolerance
-    below = np.flatnonzero(fitted <= ceiling)
-    interior = below[(below > 0) & (below < n - 1)]
-    if reliable is not None and interior.size:
-        interior = interior[reliable[interior]]
-    if interior.size == 0:
-        return None
-    candidate = int(interior[-1])
-    run_start = candidate
-    while run_start - 1 >= 0 and fitted[run_start - 1] <= ceiling:
-        run_start -= 1
-    run_end = candidate
-    while run_end + 1 < n and fitted[run_end + 1] <= ceiling:
-        run_end += 1
-    if run_start == 0 or run_end == n - 1:
-        return None
-    return candidate
+    ceiling = float(level + margin + tolerance)
+    low = [value <= ceiling for value in fitted.tolist()]
+    for candidate in range(len(low) - 2, 0, -1):
+        if low[candidate] and (reliable is None or reliable[candidate]):
+            reaches_an_edge = all(low[:candidate]) or all(low[candidate + 1:])
+            return None if reaches_an_edge else candidate
+    return None
 
 
 def _second_difference_scale(values: np.ndarray) -> float:
@@ -284,6 +255,9 @@ def solve_direct_profile(
         values, weights, scale=scale, huber_k=huber_k, reliable=reliable,
     )
     grid = l_grid(reference_level, scale, l_uncertainty_k=l_uncertainty_k)
+    margins = [
+        equivalence_margin(level, delta_rel=delta_rel, margin_floor=margin_floor) for level in grid
+    ]
 
     best_by_departure: dict[int, _DirectProfileFit] = {}
     overall_best_loss = np.inf
@@ -300,26 +274,20 @@ def solve_direct_profile(
     for start in range(1, n - 1):
         for end in range(start, n - 1):
             branch = np.concatenate((left[start], np.full(end - start + 1, np.nan), right[end]))
-            for level in grid:
-                fit = fit_with_reference_level(
-                    values, weights, branch, start, end, level=level, scale=scale, huber_k=huber_k,
-                )
-                if fit.loss < overall_best_loss:
-                    overall_best_loss = fit.loss
+            curves = _valley_curves(branch, grid)
+            losses = _convex_loss(values, curves, weights, scale=scale, huber_k=huber_k).tolist()
+            overall_best_loss = min(overall_best_loss, *losses)
+            for level, margin, fitted, loss in zip(grid, margins, curves, losses):
                 departure = final_departure_index(
-                    fit.fitted,
-                    level=level,
-                    margin=equivalence_margin(
-                        level, delta_rel=delta_rel, margin_floor=margin_floor,
-                    ),
-                    tolerance=numerical_tolerance,
-                    reliable=reliable,
+                    fitted, level=level, margin=margin, tolerance=numerical_tolerance, reliable=reliable,
                 )
                 if departure is None:
                     continue
                 current = best_by_departure.get(departure)
-                if current is None or fit.loss < current.loss:
-                    best_by_departure[departure] = fit
+                if current is None or loss < current.loss:
+                    best_by_departure[departure] = _DirectProfileFit(
+                        start_position=start, end_position=end, reference_level=level, fitted=fitted, loss=loss,
+                    )
 
     if not best_by_departure:
         return _DirectProfileSolution(

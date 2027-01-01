@@ -465,7 +465,9 @@ def open_wo_statistics(
         # per-pixel counts across contributing items rather than reducing to
         # a single item, so an AOI spanning a tile boundary still gets a
         # correct count instead of an arbitrarily chosen tile's value.
-        dataset = dataset.sum("time", keep_attrs=True, skipna=True)
+        # int32, not numpy's default int64: half the memory on a large AOI, and
+        # still room for 65,000 slices at the int16 limit of the source bands.
+        dataset = dataset.sum("time", keep_attrs=True, skipna=True, dtype="int32")
 
     count_wet = dataset[COUNT_WET_BAND]
     count_clear = dataset[COUNT_CLEAR_BAND]

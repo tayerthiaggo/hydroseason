@@ -77,7 +77,7 @@ Zenodo mints it.
 #    - structural CHANGELOG headings (no duplicate version sections),
 #    - date-released synchronization with CITATION.cff,
 #    - method policy manifest and validation receipt (release_decision="pass",
-#      matching method policy ID, supported Python runtime >=3.10,<3.14),
+#      matching the method policy ID in hydroseason/_method_policy.py, supported Python runtime >=3.10,<3.14),
 #    - clean repository scope (no forbidden research artifacts or campaign scripts,
 #      no tracked gitignored files).
 #    Verify with:

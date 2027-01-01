@@ -5,13 +5,66 @@ All notable changes to HydroSeason are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-31
+
+The method is that of 0.3.0 (`hydroseason-v0.3.0`, same fingerprint). Dates,
+classes and percentages change only for the inputs named under Fixed.
+
 ### Changed
-- Documentation only; the package and its results are unchanged. New README
-  with a first example that runs without any data of your own, an animated
-  example built from two committed records, and a logo. The site has a Get
+- Water maps from a file (`run_hydroseason` on Zarr or NetCDF) are read about
+  seven times faster when the file keeps a year of months in one chunk: each chunk is now
+  unpacked once for the counts and not once per month. Results are unchanged. A
+  file with chunks above 32 MB, such as a NetCDF saved as one block, is counted
+  twelve months at a time, so it needs no more memory than in 0.3.0. A file with
+  one month per chunk is counted up to twelve months at a time.
+- The analysis and its report are made several times faster: a record of 39
+  years takes one to three seconds instead of about ten. Results are unchanged.
+- Reports for some names get other file names. A name without any letter a to z
+  or digit was always written as `catchment`, so a second such area was refused
+  in the same folder; it now gets `catchment-` and a short code. A name above 80
+  characters is cut and ends in such a code; very long names failed before.
+- A report file that another program holds open is tried again for about half a
+  second and then stops the run with `PermissionError`. Before, it was written
+  over in place, which could leave half a file.
+- Without a `cache_dir`, a year that fails stops the DEA download at once, with a
+  `RuntimeError` that names the year. Before, the other years were still loaded
+  and then lost.
+- The first look at an area needs about half the memory. `open_wo_statistics`
+  returns its counts as int32. Results are unchanged.
+- Documentation: new README with a first example that runs without any data of
+  your own, an animated example built from two committed records, and a logo. The site has a Get
   started page, a dark mode and clearer menu names. The Usage Guide is split:
   choosing an area, trusting the dates and advanced loading now have their own
-  pages, and old links to those sections lead to them.
+  pages, and old links to those sections lead to them. The guide now says which
+  values a water map may hold, and that a table without `invalid_pct` counts as
+  already screened in `run_hydroseason` but as unknown coverage in
+  `analyze_catchment`. The output page no longer sends readers to
+  `analysis.monthly`, which is always empty.
+
+### Fixed
+- A year for which the DEA catalogue has no scenes stopped the whole download.
+  Its months now count as not observed. With a `cache_dir` the year is asked
+  again on the next online run.
+- A satellite pass that crosses midnight UTC at the end of a month could stop the
+  download on every try. It now counts once, in the month where it began.
+- Two shapefiles with the same coordinates and different projections shared their
+  cached years. Years cached for an outline given as a `.shp` path are downloaded
+  again once.
+- Water maps stored as true/false counted a month without data as 100 % water,
+  and maps stored as unsigned whole numbers (uint8) stopped with
+  `OverflowError`. Both now count like any other map.
+- A water map of decimal numbers with values between the codes, such as a water
+  fraction from 0 to 1, was accepted and gave wrong percentages. It is now
+  refused, in `run_hydroseason` and in the preflight. The error also says how to
+  write cells without data.
+- An area named like a Windows device (CON, NUL, COM1 and so on) was refused with
+  a wrong reason. Its files now end in `-area`, for example `con-area.html`.
+- `generate_catchment_report` with two rainfall rows in one month stopped with an
+  unclear pandas error; it now names the months.
+- The error about duplicate months now says what to do when the dates are
+  written day first.
+- On Windows, the first look at an area could stop after its download when a
+  virus scanner held the new cache folder for a moment. It now tries again.
 
 ## [0.3.0] - 2026-11-11
 

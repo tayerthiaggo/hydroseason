@@ -1072,6 +1072,110 @@ def test_uncached_first_pass_overlaps_independent_years(monkeypatch):
     assert extent.index.is_monotonic_increasing
 
 
+def test_uncached_failed_year_stops_the_rest_and_names_itself(monkeypatch):
+    import threading
+    import time
+
+    import hydroseason.io as hio
+
+    started = []
+    failed = threading.Event()
+
+    def fake_load(_url, _collection, _aoi, start, end, **kwargs):
+        started.append(start[:4])
+        if start.startswith("2001"):
+            failed.set()
+            raise ConnectionError("network dropped")
+        failed.wait(timeout=5)
+        time.sleep(0.05)
+        return _fake_monthly_cube(start, end)
+
+    monkeypatch.setattr(hio, "load_wofs_from_stac", fake_load)
+
+    with pytest.raises(RuntimeError, match="2001.*network dropped.*cache_dir") as caught:
+        hio.load_wofs_monthly_extent(
+            "https://example.invalid/stac", "wofs", object(),
+            "2000-01-01", "2019-12-31", resolution=100,
+            use_historical_water_mask=False,
+        )
+
+    assert isinstance(caught.value.__cause__, ConnectionError)
+    assert sorted(started) == ["2000", "2001"]
+
+
+@pytest.mark.parametrize("tile_pixels", [None, 1024])
+def test_year_answered_empty_is_asked_again_without_stopping_the_run(
+    monkeypatch, tmp_path, tile_pixels,
+):
+    import hydroseason.io as hio
+    from hydroseason._io_geo import AOIRasterizationError
+
+    aoi = object()
+    asked = []
+    answer = {"2020": ValueError("No STAC items found for requested AOI and date range.")}
+
+    def fake_load(_url, _collection, _aoi, start, end, **kwargs):
+        asked.append(start[:4])
+        if start[:4] in answer:
+            raise answer[start[:4]]
+        return _fake_monthly_cube(start, end)
+
+    def fake_tiles(*args, **kwargs):
+        yield "r0000_c0000", fake_load(*args)
+
+    monkeypatch.setattr(hio, "load_wofs_from_stac", fake_load)
+    monkeypatch.setattr(hio, "iter_wofs_tiles_from_stac", fake_tiles)
+
+    def load():
+        asked.clear()
+        return hio.load_wofs_monthly_extent(
+            "https://example.invalid/stac", "wofs", aoi,
+            "2020-01-01", "2021-12-31", resolution=100, tile_pixels=tile_pixels,
+            cache_dir=tmp_path / "cache", use_historical_water_mask=False,
+        )
+
+    first = load()
+    assert (first.loc["2020", "n_valid"] == 0).all()
+
+    # Still no scene, then no catalogue: the same table, and only 2020 is asked.
+    for error in (answer["2020"], AOIRasterizationError("STAC AOI query failed; refusing.")):
+        answer["2020"] = error
+        pd.testing.assert_frame_equal(load(), first, check_dtype=False, check_freq=False)
+        assert asked == ["2020"]
+
+    # Scenes that are there but cannot be read are not "no scenes".
+    answer["2020"] = AOIRasterizationError("STAC load failed for batch year 2020.")
+    with pytest.raises(AOIRasterizationError, match="load failed"):
+        load()
+
+    answer.clear()
+    assert (load().loc["2020", "n_valid"] == 4).all()
+    load()
+    assert asked == []
+
+
+def test_shapefile_with_another_projection_does_not_reuse_the_cache(monkeypatch, tmp_path):
+    import hydroseason.io as hio
+
+    asked = []
+
+    def fake_load(_url, _collection, aoi, start, end, **kwargs):
+        asked.append(aoi)
+        return _fake_monthly_cube(start, end)
+
+    monkeypatch.setattr(hio, "load_wofs_from_stac", fake_load)
+    for name, projection in (("a", "zone 54"), ("b", "zone 55"), ("same_as_a", "zone 54")):
+        (tmp_path / f"{name}.shp").write_bytes(b"the same numbers")
+        (tmp_path / f"{name}.prj").write_text(projection)
+        hio.load_wofs_monthly_extent(
+            "https://example.invalid/stac", "wofs", tmp_path / f"{name}.shp",
+            "2020-01-01", "2020-12-31", resolution=100,
+            cache_dir=tmp_path / "cache", use_historical_water_mask=False,
+        )
+
+    assert [path.stem for path in asked] == ["a", "b"]
+
+
 def test_tile_extent_aggregation_sums_counts_then_recomputes_percentages():
     from hydroseason._io_extent_cache import _aggregate_extent_parts
 
